@@ -1,0 +1,23 @@
+{
+  "name": "green-backend",
+  "version": "1.0.0",
+  "main": "index.cjs",
+  "scripts": {
+    "dev": "nodemon index.cjs",
+    "start": "node index.cjs",
+    "seed": "node seed.cjs"
+  },
+  "dependencies": {
+    "@kubernetes/client-node": "^1.4.0",
+    "axios": "^1.13.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.18.2",
+    "mongoose": "^7.8.7",
+    "socket.io": "^4.8.1",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}
