@@ -3,7 +3,7 @@
 const mongoose = require("mongoose");
 const axios = require("axios");
 const Cluster = require("./models/cluster.cjs");
-const Workload = require("./models/workload.cjs");
+const Workload = require("./models/Workload.cjs");
 
 const MONGO = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/green-scheduler";
 const API = process.env.API_BASE || "http://localhost:5000/api";
