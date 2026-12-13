@@ -18,3 +18,8 @@ Baseline: Phase 7 workflow 49138192279, commit 96df950. No production access or 
 - [ ] Final evidence review, documented exceptions, release owner approval.
 ## Initial implementation
 Versioned scrypt N=131072 with legacy verification and opportunistic login upgrade, per-process two-derivation cap; audit case normalization and fail-closed CSV export on invalid signatures. Tests added; CI pending. Cap is not distributed throttling; legacy upgrade race and capacity benchmark require further validation. Audit read remains diagnostic, persistence remains best effort. No production secrets accessed.
+
+## Verified initial security run 49138540589 (57a0dd3)
+69 backend, 8 integration, 7 frontend passes (83 unique), zero failures; legacy hash compatibility and tampered CSV rejection passed; browser suite passed. Build 535 ms, health p95 1.69 ms, authenticated reads p95 16.07 ms (12 at concurrency 4), strict audits zero findings.
+## Transactional authorization candidate
+Organization lock before subscription/resource writes for cluster creation and patch, workload cancellation and scheduling, settings and subscription requests, carbon persistence per reading. Scheduler and carbon batches are not atomic as a whole: earlier authorized commits remain after later revocation. Provider lookup occurs outside transaction. Internal scheduler functions retain optional authorization for trusted test/internal callers; external routes supply it. Legacy login and overload tests, case variant audit test added. CI pending; deterministic race coverage beyond existing cluster creation remains open, as do session revocation races and entitlement expiry races.

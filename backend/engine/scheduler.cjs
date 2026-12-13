@@ -4,10 +4,11 @@ const Cluster=require("../models/cluster.cjs");
 const Workload=require("../models/Workload.cjs");
 const {fresh}=require("../services/carbon.cjs");
 const {rankClusters}=require("./placement.cjs");
-async function scheduleNewWorkload(io,workload,tenantId){
+async function scheduleNewWorkload(io,workload,tenantId,authorize){
  scope(tenantId);
  let result;
  await mongoose.connection.transaction(async session=>{
+ if(authorize)await authorize(session);
  result={success:false,reason:"Workload not pending"};
  const job=await Workload.findOne(scope(tenantId,{_id:workload._id,status:"pending"})).session(session);
  if(!job)return;
@@ -22,10 +23,11 @@ async function scheduleNewWorkload(io,workload,tenantId){
  });
  io.emit("workload:update",await Workload.findOne(scope(tenantId,{_id:workload._id})).lean());io.emit("clusters:update",await Cluster.find(scope(tenantId)).lean());return result;
 }
-async function cancelWorkload(io,id,tenantId){
+async function cancelWorkload(io,id,tenantId,authorize){
  scope(tenantId);
  let result;
  await mongoose.connection.transaction(async session=>{
+ if(authorize)await authorize(session);
  result=null;
  const job=await Workload.findOne(scope(tenantId,{_id:id})).session(session);
  if(!job)return;

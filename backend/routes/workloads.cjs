@@ -12,7 +12,7 @@ module.exports = function (io) {
   });
 
   router.post("/:id/cancel",async(req,res)=>{
-    try{const job=await cancelWorkload(io,req.params.id,req.tenantId);if(!job)return res.status(404).json({error:"Workload not found"});res.json(job);}
+    try{const job=await cancelWorkload(io,req.params.id,req.tenantId,session=>require('../services/tenant.cjs').lockOperator(req,session));if(!job)return res.status(404).json({error:"Workload not found"});res.json(job);}
     catch(e){res.status(e.status||500).json({error:e.status?e.message:"Cancellation failed"});}
   });
   // Create workload + schedule it
@@ -47,7 +47,7 @@ module.exports = function (io) {
         return (await Workload.create([{...payload,...(key?{idempotencyKey:key,requestDigest:digest}:{})}],{session}))[0];
       });
       io.emit("workload:new", w);
-      const result = await scheduleNewWorkload(io, w,req.tenantId);
+      const result = await scheduleNewWorkload(io, w,req.tenantId,session=>require('../services/tenant.cjs').lockOperator(req,session));
 
       res.json({
         ok: true,

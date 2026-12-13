@@ -6,3 +6,5 @@ test("anonymous session denied without database query",async()=>{let status;awai
 test("member cannot access shared workspace",()=>{let status;A.requireOperator({auth:{role:"member"}},{status(n){status=n;return this},json(){}},()=>assert.fail());assert.equal(status,403);});
 
 test("legacy scrypt credentials remain valid and new hashes are versioned",async()=>{const p="fixture-password-123",salt="a".repeat(32),key=await require("node:util").promisify(require("node:crypto").scrypt)(p,salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024});const old=salt+":"+key.toString("hex");assert.equal(A.needsUpgrade(old),true);assert.equal(await A.verifyPassword(p,old),true);const fresh=await A.hashPassword(p);assert.match(fresh,/^s2:/);assert.equal(A.needsUpgrade(fresh),false);assert.equal(await A.verifyPassword(p,fresh),true);});
+
+test("hashing overload rejects third concurrent derivation and recovers",async()=>{const p="fixture-password-123";const a=A.hashPassword(p),b=A.hashPassword(p);await assert.rejects(A.hashPassword(p),/Authentication busy/);await Promise.all([a,b]);assert.ok(await A.hashPassword(p));});
