@@ -55,6 +55,18 @@ await M.updateOne({_id:member._id},{$set:{active:true,role:"admin"}});
 assert.equal((await call("/clusters/"+foreign._id,"PATCH",{name:"intrusion"})).status,409);
 assert.equal((await call("/workloads/"+other._id+"/cancel","POST",{})).status,404);
 assert.equal((await C.findById(foreign._id)).name,"foreign");assert.equal((await W.findById(other._id)).status,"pending");
+// Inject a failure after a real transactional resource write, not before it.
+const snapshot=async()=>JSON.stringify(await Promise.all([C,W,Settings,B,R].map(model=>model.find({tenantId:a}).sort({_id:1}).lean())));
+const faults=[[C,"findOneAndUpdate",0],[W.prototype,"save",1],[W.prototype,"save",2],[Settings,"findOneAndUpdate",3],[B,"findOneAndUpdate",4],[C,"updateOne",5]];
+for(const [owner,key,index] of faults){
+const [path,method,body]=cases[index],before=await snapshot(),originalWrite=owner[key];let injected=0;
+owner[key]=async function(...args){const result=await originalWrite.apply(this,args);if(index===4&&!args[1]?.$set?.requestedPlan)return result;injected++;throw Error("Injected post-write rollback");};
+let response;try{response=await call(path,method,body);}finally{owner[key]=originalWrite;}
+assert.equal(injected,1,path+" write reached");
+if(index===5){assert.equal(response.status,200);assert.ok((await response.json()).results.every(x=>!x.ok));}else assert.ok(response.status>=500,path+" failure status "+response.status);
+// Scheduler/carbon initial authorization commits independently, including subscription version.
+const after=await snapshot();if(index===2||index===5){const normalize=x=>{const rows=JSON.parse(x);for(const sub of rows[3]){delete sub.version;delete sub.updatedAt;}return rows;};assert.deepEqual(normalize(after),normalize(before),path);}else assert.equal(after,before,path);
+}
 const version=(await O.findById(a)).teamVersion;
 await assert.rejects(T.mutate({tenantId:a,auth:{userId,sessionId:authSession._id}},async session=>{await C.updateOne({_id:cluster._id},{$set:{name:"rollback"}},{session});throw Error("forced rollback");}),/forced rollback/);
 assert.equal((await C.findById(cluster._id)).name,"original");assert.equal((await O.findById(a)).teamVersion,version);
