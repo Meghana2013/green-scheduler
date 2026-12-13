@@ -31,8 +31,9 @@ app.get("/api/health", (req, res) => {
 const User=require("./models/User.cjs"),Session=require("./models/Session.cjs");
 const auth=require("./services/auth.cjs");
 app.use("/api/auth",require("./routes/auth.cjs")(User,Session));
-app.use("/api",auth.requireSession(Session),auth.requireOperator);
+app.use("/api",auth.requireSession(Session),require('./services/rbac.cjs').authorize);
 
+app.use("/api/users",require("./routes/users.cjs")(User));
 // HTTP + Socket server
 const server = http.createServer(app);
 const io = new Server(server, {
