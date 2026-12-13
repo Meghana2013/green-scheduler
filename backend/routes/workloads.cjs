@@ -32,7 +32,8 @@ module.exports = function (io) {
       res.json({
         ok: true,
         scheduled: result.success,
-        assignedCluster: result.cluster?.name || null
+        assignedCluster: result.cluster?.name || null,
+        workload: w.toObject()
       });
 
     } catch (err) {
