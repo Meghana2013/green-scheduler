@@ -1,0 +1,38 @@
+name: Isolated verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/caspian-v2-development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_LOCAL_INTEGRATION: 'false'
+      ENABLE_K8S: 'false'
+      ENABLE_CARBON_REFRESH: 'false'
+      ENABLE_CARBON_AUTO: 'false'
+      ENABLE_INTELLIGENCE: 'false'
+      VITE_API_BASE_URL: http://localhost:5000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Backend syntax
+        run: find backend -name '*.cjs' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
+      - name: Backend isolated tests
+        working-directory: backend
+        run: npm test
+      - name: Frontend isolated tests
+        working-directory: frontend
+        run: npm test
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Frontend compile
+        working-directory: frontend
+        run: npm run build
