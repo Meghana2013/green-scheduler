@@ -1,29 +1,38 @@
-const Cluster = require("../models/cluster.cjs");
-const Workload = require("../models/Workload.cjs");
-const {rankClusters} = require("./placement.cjs");
-async function scheduleNewWorkload(io, workload) {
-  const claimed = await Workload.findOneAndUpdate({_id:workload._id,status:"pending"},{$set:{status:"scheduling"}},{new:true});
-  if (!claimed) return {success:false,reason:"Workload already claimed"};
-  let reserved = null;
-  try {
-    const candidates = rankClusters(claimed, await Cluster.find().lean());
-    for (const c of candidates) {
-      reserved = await Cluster.findOneAndUpdate({_id:c._id,status:"active",cpuAllocated:c.cpuAllocated,memoryAllocated:c.memoryAllocated,cpuCapacity:c.cpuCapacity,memoryCapacity:c.memoryCapacity,carbonIntensity:c.carbonIntensity},{$inc:{cpuAllocated:claimed.cpu,memoryAllocated:claimed.memory,workloads:1}},{new:true});
-      if (reserved) break;
-    }
-    if (!reserved) {
-      const expired = claimed.deadline && claimed.deadline.getTime() <= Date.now();
-      await Workload.updateOne({_id:claimed._id},{$set:{status:expired?"expired":"pending",schedulingReason:expired?"Deadline elapsed":"No eligible cluster with verified capacity and carbon data"}});
-      return {success:false,reason:expired?"Deadline elapsed":"No eligible cluster"};
-    }
-    await Workload.updateOne({_id:claimed._id},{$set:{status:"scheduled",cluster:reserved.name,assignedClusterId:String(reserved._id),carbonIntensity:reserved.carbonIntensity,carbonSavedGrams:null,scheduledAt:new Date(),schedulingReason:"Lowest carbon among eligible clusters"},$unset:{carbonSaved:1}});
-  } catch (err) {
-    if (reserved) await Cluster.updateOne({_id:reserved._id},{$inc:{cpuAllocated:-claimed.cpu,memoryAllocated:-claimed.memory,workloads:-1}});
-    await Workload.updateOne({_id:claimed._id,status:"scheduling"},{$set:{status:"pending",schedulingReason:"Scheduling error"}});
-    throw err;
-  }
-  io.emit("workload:update",await Workload.findById(claimed._id).lean());
-  io.emit("clusters:update",await Cluster.find().lean());
-  return {success:true,cluster:reserved};
+const mongoose=require("mongoose");
+const Cluster=require("../models/cluster.cjs");
+const Workload=require("../models/Workload.cjs");
+const {rankClusters}=require("./placement.cjs");
+async function scheduleNewWorkload(io,workload){
+ let result;
+ await mongoose.connection.transaction(async session=>{
+ result={success:false,reason:"Workload not pending"};
+ const job=await Workload.findOne({_id:workload._id,status:"pending"}).session(session);
+ if(!job)return;
+ const candidates=rankClusters(job,await Cluster.find().session(session).lean());
+ const c=candidates[0];
+ if(!c){const expired=job.deadline&&job.deadline.getTime()<=Date.now();job.status=expired?"expired":"pending";job.schedulingReason=expired?"Deadline elapsed":"No eligible cluster";await job.save({session});result.reason=job.schedulingReason;return;}
+ const reserved=await Cluster.findOneAndUpdate({_id:c._id,cpuAllocated:c.cpuAllocated,memoryAllocated:c.memoryAllocated,status:"active"},{$inc:{cpuAllocated:job.cpu,memoryAllocated:job.memory,workloads:1}},{new:true,session});
+ if(!reserved)throw new Error("Reservation conflict");
+ Object.assign(job,{status:"scheduled",cluster:reserved.name,assignedClusterId:String(reserved._id),carbonIntensity:reserved.carbonIntensity,carbonSavedGrams:null,scheduledAt:new Date(),schedulingReason:"Lowest carbon among eligible clusters",allocationVersion:2,carbonSaved:undefined});
+ await job.save({session});result={success:true,cluster:reserved};
+ });
+ io.emit("workload:update",await Workload.findById(workload._id).lean());io.emit("clusters:update",await Cluster.find().lean());return result;
 }
-module.exports={scheduleNewWorkload};
+async function cancelWorkload(io,id){
+ let result;
+ await mongoose.connection.transaction(async session=>{
+ result=null;
+ const job=await Workload.findById(id).session(session);
+ if(!job)return;
+ if(job.status==="cancelled"){result=job;return;}
+ if(!["pending","scheduled"].includes(job.status))throw Object.assign(new Error("Cannot cancel this state"),{status:409});
+ if(job.status==="scheduled"){
+ if(job.allocationVersion!==2)throw Object.assign(new Error("Legacy reservation requires reconciliation"),{status:409});
+ const released=await Cluster.updateOne({_id:job.assignedClusterId,cpuAllocated:{$gte:job.cpu},memoryAllocated:{$gte:job.memory},workloads:{$gte:1}},{$inc:{cpuAllocated:-job.cpu,memoryAllocated:-job.memory,workloads:-1}},{session});
+ if(released.modifiedCount!==1)throw Object.assign(new Error("Allocation mismatch"),{status:409});
+ }
+ job.status="cancelled";job.cancelledAt=new Date();await job.save({session});result=job;
+ });
+ if(result){io.emit("workload:update",result);io.emit("clusters:update",await Cluster.find().lean());}return result;
+}
+module.exports={scheduleNewWorkload,cancelWorkload};
