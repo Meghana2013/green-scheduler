@@ -21,6 +21,7 @@ app.disable("x-powered-by");
 app.use(headers);
 app.use((req,res,next)=>allowedOrigin(req.get("origin"))?next():res.status(403).json({error:"Origin denied"}));
 app.use(cors({origin:(origin,cb)=>cb(null,allowedOrigin(origin))}));
+app.use("/api",require("./services/audit.cjs").middleware);
 app.use("/api",limiter());
 app.use(express.json({limit:"32kb"}));
 app.get("/api/health", (req, res) => {
@@ -36,6 +37,7 @@ const Membership=require("./models/Membership.cjs"),Organization=require("./mode
 app.use("/api",auth.requireSession(Session));
 app.use("/api/organizations",require("./routes/organizations.cjs")(Membership,Organization));
 app.use("/api",tenant.resolve(Membership,Organization));
+app.use("/api/audit",require("./routes/audit.cjs")());
 app.use("/api/onboarding",require("./routes/onboarding.cjs")());
 app.use("/api/subscriptions",require("./routes/subscriptions.cjs")());
 app.use("/api",tenant.tenantAuthorize,(req,res,next)=>req.method==="GET"||/^\/workloads\/[^/]+\/cancel\/?$/.test(req.path)?next():require("./services/entitlements.cjs").gate(req,res,next));
@@ -150,6 +152,7 @@ app.get("/api/logs/:id", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 connectDatabase(mongoose).then(async () => {
-  await Promise.all([User,Session,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
+  require("./services/audit.cjs").config();
+  await Promise.all([require("./models/AuditEvent.cjs"),User,Session,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });

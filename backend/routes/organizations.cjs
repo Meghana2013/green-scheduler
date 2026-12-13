@@ -4,7 +4,7 @@ const fail=(status,message)=>Object.assign(Error(message),{status});
 module.exports=(Membership,Organization,User=require("../models/User.cjs"),Invitation=require("../models/Invitation.cjs"))=>{
 const r=express.Router();
 const wrap=fn=>async(req,res)=>{try{await fn(req,res)}catch(e){res.status(e.status||503).json({error:e.status?e.message:"Organization operation unavailable"});}};
-const audit=(req,event,organization)=>console.info(JSON.stringify({category:"organization",event,actor:req.auth.userId,organization:String(organization)}));
+const audit=(req,event,organization)=>{req.auditTenantId=String(organization);};
 const tx=fn=>m.connection.transaction(fn);
 async function admin(req,session){const id=req.params.id;if(!validId(id))throw fail(403,"Workspace denied");const org=await Organization.findOneAndUpdate({_id:id,active:true},{$inc:{teamVersion:1}},{session,new:true});if(!org||!await Membership.findOne({organization:id,user:req.auth.userId,active:true,role:"admin"}).session(session))throw fail(403,"Workspace denied");return org;}
 r.get("/",wrap(async(req,res)=>{const memberships=await Membership.find({user:req.auth.userId,active:true}).populate("organization");res.json(memberships.filter(x=>x.organization?.active).map(x=>({id:String(x.organization._id),name:x.organization.name,role:x.role})));}));
