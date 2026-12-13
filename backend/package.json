@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "nodemon index.cjs",
     "start": "node index.cjs",
-    "seed": "node seed.cjs"
+    "seed": "node seed.cjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@kubernetes/client-node": "^1.4.0",
