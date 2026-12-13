@@ -481,41 +481,21 @@ export default function CaspianDashboardRecreation() {
      SchedulerPage will manage its own local input state and call this with body.
   */
   async function scheduleWorkloadLive(payload) {
-    const body = payload || {};
-    if (!body.name) return alert("Please enter a workload name");
-
     try {
       const res = await fetch(`${BASE_URL}/api/workloads`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
-
-      if (!res.ok) {
-        const txt = await res.text().catch(() => "no-response-text");
-        console.error("schedule error response:", txt);
-        // still update UI with payload so demo can continue
-        const fallbackSaved = { _id: `local-${Date.now()}`, ...body, status: "scheduled", carbonSaved: "0 kg", clusterName: body.cluster || "-" };
-        setWorkloads(prev => [fallbackSaved, ...prev]);
-        setLiveWorkloads(prev => [fallbackSaved, ...prev]);
-        setShowScheduled(true);
-        setTimeout(() => setShowScheduled(false), 1400);
-        return;
-      }
-
-      const saved = await res.json();
-      setWorkloads(prev => [saved, ...prev]);
-      setLiveWorkloads(prev => [saved, ...prev]);
-      setShowScheduled(true);
-      setTimeout(() => setShowScheduled(false), 1400);
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.workload) throw new Error(data.errors?.join(", ") || "Workload submission failed");
+      const saved = data.workload;
+      const upsert = prev => [saved, ...prev.filter(w => w._id !== saved._id)];
+      setWorkloads(upsert);
+      setLiveWorkloads(upsert);
+      return data.scheduled ? "scheduled" : "pending";
     } catch (err) {
-      console.error("schedule error", err);
-      // fallback local update
-      const fallbackSaved = { _id: `local-${Date.now()}`, ...body, status: "scheduled", carbonSaved: "0 kg", clusterName: body.cluster || "-" };
-      setWorkloads(prev => [fallbackSaved, ...prev]);
-      setLiveWorkloads(prev => [fallbackSaved, ...prev]);
-      setShowScheduled(true);
-      setTimeout(() => setShowScheduled(false), 1400);
+      alert(err.message || "Unable to submit workload");
+      return false;
     }
   }
 
@@ -841,7 +821,7 @@ const SchedulerPage = React.useMemo(() => {
       setTimeout(() => setShowDraftPopup(false), 1500);
     }
 
-    function onSchedule() {
+    async function onSchedule() {
   const payload = {
     name: localName,
     type: localType,
@@ -854,11 +834,12 @@ const SchedulerPage = React.useMemo(() => {
   if (!payload.name.trim()) return alert("Please enter a workload name");
 
   // schedule workload
-  scheduleWorkloadLive(payload);
-
-  // Show popup
-  setShowScheduled(true);
-  setTimeout(() => setShowScheduled(false), 1400);
+  const result = await scheduleWorkloadLive(payload);
+  if (!result) return;
+  if (result === 'scheduled') {
+    setShowScheduled(true);
+    setTimeout(() => setShowScheduled(false), 1400);
+  } else alert('Workload saved and pending scheduling.');
 
   // Reset fields
   setLocalName("");
@@ -871,7 +852,7 @@ const SchedulerPage = React.useMemo(() => {
 
    // ✅ FIX 1 — Add cluster selection handler here
     function handleClusterSelect(clusterId){
-  setLocalSelectedCluster(Id);
+  setLocalSelectedCluster(clusterId);
 }
 
 return (
