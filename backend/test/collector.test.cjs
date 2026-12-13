@@ -1,0 +1,4 @@
+const test=require("node:test"),assert=require("node:assert/strict");const {authorized,createCollector}=require("../services/collector.cjs");
+test("refresh authorization fails closed",()=>{const s="x".repeat(32);assert.equal(authorized("Bearer "+s,s),true);assert.equal(authorized("Bearer wrong",s),false);assert.equal(authorized("Bearer x","x"),false);assert.equal(authorized(undefined,s),false)});
+test("overlapping collection skipped",async()=>{let release;const c=createCollector({collect:()=>new Promise(r=>release=r)});const p=c.run();assert.equal(await c.run(),null);release([1]);assert.deepEqual(await p,[1])});
+test("failure unlocks collector",async()=>{let n=0;const c=createCollector({collect:async()=>{if(!n++)throw Error("fail");return []}});await assert.rejects(c.run());assert.deepEqual(await c.run(),[])});
