@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 
 const WorkloadSchema = new mongoose.Schema({
+  tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, index:true},
   id: String,
   name: String,
   type: String,
@@ -28,5 +29,6 @@ const WorkloadSchema = new mongoose.Schema({
 });
 
 // Prevent OverwriteModelError
+WorkloadSchema.index({tenantId:1,status:1});
 module.exports =
   mongoose.models.Workload || mongoose.model("Workload", WorkloadSchema);
