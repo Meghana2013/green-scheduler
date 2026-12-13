@@ -1,0 +1,3 @@
+const test=require("node:test"),assert=require("node:assert/strict");const {createMonitor}=require("../services/k8s/monitor.cjs");
+test("missing job retains reservation and monitoring continues",async()=>{const reports=[],seen=[];const m=createMonitor({list:async()=>[{_id:"a",status:"running"},{_id:"b",status:"dispatching"}],lifecycle:{monitor:async()=>{throw Object.assign(Error(),{code:404})},recover:async j=>seen.push(j._id)},report:r=>reports.push(r)});await m.tick();assert.deepEqual(seen,["b"]);assert.match(reports[0].reason,/retained/);});
+test("overlap prevented",async()=>{let release,n=0;const m=createMonitor({list:()=>{n++;return new Promise(r=>release=r)},lifecycle:{}});const p=m.tick();await m.tick();release([]);await p;assert.equal(n,1)});
