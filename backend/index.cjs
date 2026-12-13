@@ -24,11 +24,16 @@ app.use(runtime.transport(config));
 app.use(headers);
 app.use((req,res,next)=>allowedOrigin(req.get("origin"))?next():res.status(403).json({error:"Origin denied"}));
 app.use(cors({origin:(origin,cb)=>cb(null,allowedOrigin(origin))}));
+const ops=require("./services/operations.cjs").createOperations({connected:()=>mongoose.connection.readyState===1});
+app.get("/api/live",(req,res)=>res.json({ok:true}));
+app.get("/api/ready",(req,res)=>res.status(ops.ready()?200:503).json({ok:ops.ready()}));
+app.get("/api/operations/metrics",(req,res)=>{const {timingSafeEqual}=require("node:crypto"),key=process.env.OPERATIONS_TOKEN||"",supplied=req.get("authorization")||"",expected="Bearer "+key;if(key.length<32||Buffer.byteLength(supplied)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return res.status(403).json({error:"Permission denied"});res.json({...ops.snapshot(),memory:process.memoryUsage()});});
+app.use("/api",(req,res,next)=>req.path==="/health"?next():ops.middleware(req,res,next));
 app.use("/api",(req,res,next)=>{req.durableAudit=true;next();},require("./services/audit.cjs").middleware);
 app.use("/api",limiter());
 app.use(express.json({limit:"32kb"}));
 app.get("/api/health", (req, res) => {
-  const ready = mongoose.connection.readyState === 1;
+  const ready = ops.ready();
   res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "connected" : "unavailable" });
 });
 
@@ -161,10 +166,14 @@ app.get("/api/logs/:id", async (req, res) => {
 // ---------------------------
 const PORT = config.port;
 
+let stopping=false;
+function shutdown(){if(stopping)return;stopping=true;const hard=setTimeout(()=>process.exit(1),40000);ops.shutdown({stop:()=>scheduler.stopAuto(),close:()=>new Promise(resolve=>{io.close(resolve);server.closeIdleConnections();}),disconnect:()=>mongoose.disconnect(),force:()=>server.closeAllConnections()}).then(ok=>{clearTimeout(hard);process.exit(ok?0:1);});}
+process.once("SIGTERM",shutdown);process.once("SIGINT",shutdown);
 connectDatabase(mongoose).then(async () => {
   require("./services/audit.cjs").config();
   await Promise.all([require("./models/AuditEvent.cjs"),User,Session,AuthThrottle,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
   const auditIndexes=await require("./models/AuditEvent.cjs").collection.indexes();if(auditIndexes.some(i=>i.expireAfterSeconds!==undefined))throw Error("Unsafe audit TTL index");
   server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=5000;
+  if(stopping)return;
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });
