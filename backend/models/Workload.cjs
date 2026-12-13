@@ -10,6 +10,12 @@ const WorkloadSchema = new mongoose.Schema({
   priority: { type: Number, default: 1 },
   clusterScore: Number,
   cluster: String,
+  targetCluster: String,
+  assignedClusterId: String,
+  schedulingReason: String,
+  carbonIntensity: Number,
+  carbonSavedGrams: { type: Number, default: null },
+  scheduledAt: Date,
   status: { type: String, default: "pending" },
   carbonSaved: String,
   submittedAt: { type: Date, default: Date.now }
