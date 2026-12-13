@@ -1,0 +1,10 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {rankClusters,estimateSavings}=require("../engine/placement.cjs");
+const job={cpu:4,memory:8};
+const cluster={_id:"a",status:"active",cpuCapacity:16,memoryCapacity:32,cpuAllocated:0,memoryAllocated:0,carbonIntensity:100};
+test("lower carbon wins",()=>assert.equal(rankClusters(job,[{...cluster,_id:"b",carbonIntensity:200},cluster])[0]._id,"a"));
+test("insufficient capacity and unknown carbon excluded",()=>assert.equal(rankClusters(job,[{...cluster,cpuAllocated:14},{...cluster,carbonIntensity:null}]).length,0));
+test("explicit target honored",()=>assert.equal(rankClusters({...job,targetCluster:"b"},[cluster,{...cluster,_id:"b"}])[0]._id,"b"));
+test("expired deadline excluded",()=>assert.equal(rankClusters({...job,deadline:"2000-01-01"},[cluster]).length,0));
+test("savings require evidence",()=>{assert.equal(estimateSavings(2,500,150),700);assert.equal(estimateSavings(null,500,150),null);assert.equal(estimateSavings(2,100,200),-200)});
