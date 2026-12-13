@@ -1,6 +1,7 @@
 // routes/clusters.cjs
 const express = require("express");
 const Cluster = require("../models/cluster.cjs");
+const {validateCluster}=require("../validation/cluster.cjs");
 
 module.exports = function(io) {
   const router = express.Router();
@@ -19,7 +20,8 @@ module.exports = function(io) {
   // POST /api/clusters - create
   router.post("/", async (req, res) => {
     try {
-      const c = await Cluster.create(req.body);
+      const errors=validateCluster(req.body); if(errors.length) return res.status(400).json({errors});
+      const c = await Cluster.create({...req.body,status:req.body.status||"active",workloads:0});
       io.emit("cluster:created", c);
       res.json(c);
     } catch (e) {
@@ -31,7 +33,12 @@ module.exports = function(io) {
   // PATCH /api/clusters/:id - update
   router.patch("/:id", async (req, res) => {
     try {
-      const c = await Cluster.findByIdAndUpdate(req.params.id, req.body, { new: true });
+      const errors=validateCluster(req.body,true); if(errors.length) return res.status(400).json({errors});
+      const filter={_id:req.params.id};
+      if("cpuCapacity" in req.body) filter.cpuAllocated={$lte:req.body.cpuCapacity};
+      if("memoryCapacity" in req.body) filter.memoryAllocated={$lte:req.body.memoryCapacity};
+      const c=await Cluster.findOneAndUpdate(filter,{$set:req.body},{new:true,runValidators:true});
+      if(!c) return res.status(409).json({error:"Cluster missing or capacity below allocation"});
       io.emit("cluster:updated", c);
       res.json(c);
     } catch (e) {
