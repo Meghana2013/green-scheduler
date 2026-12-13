@@ -18,8 +18,3 @@ const ClusterSchema = new mongoose.Schema({
 });
 
 module.exports = mongoose.models.Cluster || mongoose.model("Cluster", ClusterSchema);
-
-
-// Prevent OverwriteModelError
-module.exports =
-  mongoose.models.Cluster || mongoose.model("Cluster", ClusterSchema);
