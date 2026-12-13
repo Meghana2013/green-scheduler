@@ -26,6 +26,9 @@ jobs:
           node-version: '22'
       - name: Backend syntax
         run: find backend -name '*.cjs' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci --ignore-scripts
       - name: Backend isolated tests
         working-directory: backend
         run: npm test
