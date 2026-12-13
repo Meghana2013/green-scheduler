@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const SettingsSchema = new mongoose.Schema({tenantId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true,index:true},
+const SettingsSchema = new mongoose.Schema({tenantId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
   carbonMode: { type: String, default: "auto" },
   schedulerInterval: { type: Number, default: 15 },
   updatedAt: { type: Date, default: Date.now }
