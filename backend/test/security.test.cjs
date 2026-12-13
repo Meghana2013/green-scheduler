@@ -1,0 +1,3 @@
+const test=require("node:test"),assert=require("node:assert/strict");const {originPolicy,limiter}=require("../services/security.cjs");
+test("origin allowlist exact match",()=>{const p=originPolicy("https://example.test");assert.equal(p("https://example.test"),true);assert.equal(p("https://example.test.evil.test"),false);assert.equal(p(undefined),true)});
+test("rate limit resets",()=>{let now=0,passed=0,status;const m=limiter({limit:1,clock:()=>now});const res={setHeader(){},status(n){status=n;return this},json(){}};const req={ip:"fixture"};m(req,res,()=>passed++);m(req,res,()=>passed++);assert.equal(status,429);now=60000;m(req,res,()=>passed++);assert.equal(passed,2)});
