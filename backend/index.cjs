@@ -146,6 +146,6 @@ app.get("/api/logs/:id", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 connectDatabase(mongoose).then(async () => {
-  await Promise.all([User,Session,Membership,Organization,Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
+  await Promise.all([User,Session,Membership,Organization,require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });

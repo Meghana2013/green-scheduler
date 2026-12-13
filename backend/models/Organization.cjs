@@ -1,1 +1,1 @@
-const m=require("mongoose");module.exports=m.models.Organization||m.model("Organization",new m.Schema({name:{type:String,required:true,maxlength:120},active:{type:Boolean,default:true}},{timestamps:true}));
+const m=require("mongoose");module.exports=m.models.Organization||m.model("Organization",new m.Schema({name:{type:String,required:true,maxlength:120},teamVersion:{type:Number,default:0},active:{type:Boolean,default:true}},{timestamps:true}));
