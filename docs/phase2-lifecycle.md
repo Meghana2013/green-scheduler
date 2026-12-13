@@ -1,0 +1,3 @@
+# Phase 2 lifecycle
+
+MongoDB replica set or sharded deployment required for transactions. Use a disposable local replica set for integration tests; never use production credentials. New reservations use allocationVersion 2. Cancellation is transactional and idempotent; legacy reservations are rejected rather than guessed. Transactions protect new writes against partial commits; historical reconciliation remains unimplemented. Analytics are derived from persisted workload records; missing measurements are null, chart histories empty. Frontend integration remains pending. Unit tests cover cluster validation and analytics aggregation; transaction concurrency and cancellation require replica-set integration tests. No deployment authorized.
