@@ -18,6 +18,10 @@ const WorkloadSchema = new mongoose.Schema({
   scheduledAt: Date,
   cancelledAt: Date,
   allocationVersion: Number,
+  k8sUid: String,
+  completedAt: Date,
+  durationHours: Number,
+  allocationReleasedAt: Date,
   status: { type: String, default: "pending" },
   carbonSaved: String,
   submittedAt: { type: Date, default: Date.now }
