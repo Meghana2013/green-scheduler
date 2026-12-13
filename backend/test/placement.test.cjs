@@ -8,3 +8,5 @@ test("insufficient capacity and unknown carbon excluded",()=>assert.equal(rankCl
 test("explicit target honored",()=>assert.equal(rankClusters({...job,targetCluster:"b"},[cluster,{...cluster,_id:"b"}])[0]._id,"b"));
 test("expired deadline excluded",()=>assert.equal(rankClusters({...job,deadline:"2000-01-01"},[cluster]).length,0));
 test("savings require evidence",()=>{assert.equal(estimateSavings(2,500,150),700);assert.equal(estimateSavings(null,500,150),null);assert.equal(estimateSavings(2,100,200),-200)});
+test("invalid deadline excluded",()=>assert.equal(rankClusters({...job,deadline:"invalid"},[cluster]).length,0));
+test("overflow savings rejected",()=>assert.equal(estimateSavings(Number.MAX_VALUE,500,0),null));
