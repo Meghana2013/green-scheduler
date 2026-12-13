@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useCallback,useRef} from "react";
 import {io} from "socket.io-client";
+import Intelligence from "./Intelligence";
 import Preferences from "./Preferences";
 import {normalizePreferences} from "./preferences.mjs";
 import Shell from "./Shell";
@@ -15,5 +16,5 @@ export default function Dashboard(){
  useEffect(()=>{refresh();const socket=io(base);const events=["workload:new","workload:update","clusters:update","cluster:created","cluster:updated","connect"];events.forEach(e=>socket.on(e,refresh));const timer=setInterval(refresh,interval*1000);return()=>{generation.current++;clearInterval(timer);socket.disconnect()}},[refresh,interval]);
  useEffect(()=>{localStorage.setItem("caspian-refresh",String(interval))},[interval]);
  useEffect(()=>{localStorage.setItem("caspian-theme",dark?"dark":"light")},[dark]);
- return <Shell page={page} setPage={setPage} dark={dark} toggle={()=>setDark(v=>!v)} refresh={refresh} busy={busy}>{busy&&<p role="status" className="cv-muted">Refreshing records…</p>}{error&&<p role="alert" className="cv-error">Data may be unavailable or stale: {error}</p>}{page==="overview"?<Overview {...data}/>:page==="workloads"?<Workloads {...data} refresh={refresh}/>:page==="clusters"?<Clusters {...data} refresh={refresh}/>:page==="preferences"?<Preferences dark={dark} toggle={()=>setDark(v=>!v)} interval={interval} setIntervalSeconds={setIntervalSeconds}/>:<Analytics {...data}/>}</Shell>;
+ return <Shell page={page} setPage={setPage} dark={dark} toggle={()=>setDark(v=>!v)} refresh={refresh} busy={busy}>{busy&&<p role="status" className="cv-muted">Refreshing records…</p>}{error&&<p role="alert" className="cv-error">Data may be unavailable or stale: {error}</p>}{page==="overview"?<Overview {...data}/>:page==="workloads"?<Workloads {...data} refresh={refresh}/>:page==="clusters"?<Clusters {...data} refresh={refresh}/>:page==="intelligence"?<Intelligence/>:page==="preferences"?<Preferences dark={dark} toggle={()=>setDark(v=>!v)} interval={interval} setIntervalSeconds={setIntervalSeconds}/>:<Analytics {...data}/>}</Shell>;
 }
