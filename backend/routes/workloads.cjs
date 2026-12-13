@@ -32,13 +32,25 @@ module.exports = function (io) {
         submittedAt: new Date(),
       };
 
-      const w=await require("../services/entitlements.cjs").allocate(req.tenantId,"workloads",async session=>(await Workload.create([payload],{session}))[0]);
+      const key=req.get("idempotency-key");
+      if(key!==undefined&&!/^[a-zA-Z0-9_-]{16,128}$/.test(key))return res.status(400).json({error:"Invalid idempotency key"});
+      const E=require("../services/entitlements.cjs"),m=require("mongoose"),S=require("../models/Subscription.cjs");
+      const digest=require("node:crypto").createHash("sha256").update(JSON.stringify({...payload,submittedAt:undefined})).digest("hex");
+      const w=await m.connection.transaction(async session=>{
+        if(key){
+          await S.findOneAndUpdate({tenantId:req.tenantId},{$inc:{version:1}},{session});
+          const prior=await Workload.findOne({tenantId:req.tenantId,idempotencyKey:key}).select("+requestDigest").session(session);
+          if(prior){if(prior.requestDigest!==digest)throw Object.assign(Error("Idempotency key conflict"),{status:409});return prior;}
+        }
+        await E.reserve(req.tenantId,"workloads",session);
+        return (await Workload.create([{...payload,...(key?{idempotencyKey:key,requestDigest:digest}:{})}],{session}))[0];
+      });
       io.emit("workload:new", w);
       const result = await scheduleNewWorkload(io, w,req.tenantId);
 
       res.json({
         ok: true,
-        scheduled: result.success,
+        scheduled: (await Workload.exists({_id:w._id,tenantId:req.tenantId,status:'scheduled'}))!==null,
         assignedCluster: result.cluster?.name || null,
         workload: await Workload.findOne({_id:w._id,tenantId:req.tenantId}).lean()
       });

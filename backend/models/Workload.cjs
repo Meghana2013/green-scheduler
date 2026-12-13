@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 
 const WorkloadSchema = new mongoose.Schema({
   tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, required:true, index:true},
+  idempotencyKey: {type:String,immutable:true,select:false},
+  requestDigest: {type:String,immutable:true,select:false},
   id: String,
   name: String,
   type: String,
@@ -30,5 +32,6 @@ const WorkloadSchema = new mongoose.Schema({
 
 // Prevent OverwriteModelError
 WorkloadSchema.index({tenantId:1,status:1});
+WorkloadSchema.index({tenantId:1,idempotencyKey:1},{unique:true,partialFilterExpression:{idempotencyKey:{$type:'string'}}});
 module.exports =
   mongoose.models.Workload || mongoose.model("Workload", WorkloadSchema);
