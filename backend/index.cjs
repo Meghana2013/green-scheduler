@@ -35,7 +35,13 @@ app.get("/api/health", (req, res) => {
 const User=require("./models/User.cjs"),Session=require("./models/Session.cjs");
 const auth=require("./services/auth.cjs");
 app.use("/api/auth/verification",require("./routes/verification.cjs")(User,Session));
-app.use("/api/auth",require("./routes/auth.cjs")(User,Session));
+const AuthThrottle=require("./models/AuthThrottle.cjs"),D=require("./services/distributed-auth.cjs");
+const transaction=fn=>mongoose.connection.transaction(fn);
+app.use("/api/auth",require("./routes/auth.cjs")(User,Session,{
+ throttle:D.throttle(AuthThrottle,{scope:"auth-ip",limit:8,key:req=>req.ip}),
+ account:D.throttle(AuthThrottle,{scope:"auth-account",limit:5,key:req=>auth.normalizeEmail(req.body?.email)}),
+ issue:D.issuer(User,Session,transaction),revokeAll:D.revokeAll(User,Session,transaction)
+}));
 const Membership=require("./models/Membership.cjs"),Organization=require("./models/Organization.cjs"),tenant=require("./services/tenant.cjs");
 app.use("/api",auth.requireSession(Session));
 app.use("/api/organizations",require("./routes/organizations.cjs")(Membership,Organization));
@@ -157,7 +163,7 @@ const PORT = config.port;
 
 connectDatabase(mongoose).then(async () => {
   require("./services/audit.cjs").config();
-  await Promise.all([require("./models/AuditEvent.cjs"),User,Session,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
+  await Promise.all([require("./models/AuditEvent.cjs"),User,Session,AuthThrottle,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
   server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=5000;
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });
