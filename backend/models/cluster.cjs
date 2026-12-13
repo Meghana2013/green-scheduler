@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 
 const ClusterSchema = new mongoose.Schema({
+  tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, index:true},
   name: String,
   location: String,
   carbon: String,
@@ -17,4 +18,5 @@ const ClusterSchema = new mongoose.Schema({
   longitude: Number
 });
 
+ClusterSchema.index({tenantId:1,status:1});
 module.exports = mongoose.models.Cluster || mongoose.model("Cluster", ClusterSchema);
