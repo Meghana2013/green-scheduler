@@ -37,6 +37,7 @@ const Membership=require("./models/Membership.cjs"),Organization=require("./mode
 app.use("/api",auth.requireSession(Session));
 app.use("/api/organizations",require("./routes/organizations.cjs")(Membership,Organization));
 app.use("/api",tenant.resolve(Membership,Organization));
+app.use("/api",(req,res,next)=>req.auth.role==="member"?res.status(403).json({error:"Permission denied"}):next());
 app.use("/api/audit",require("./routes/audit.cjs")());
 app.use("/api/onboarding",require("./routes/onboarding.cjs")());
 app.use("/api/subscriptions",require("./routes/subscriptions.cjs")());
@@ -134,7 +135,7 @@ app.get("/api/logs/:id", async (req, res) => {
   try {
     const { id } = req.params;
 
-    const workload = await Workload.findById(id);
+    const workload = await Workload.findOne({_id:id,tenantId:req.tenantId});
     if (!workload) {
       return res.status(404).json({ error: "Workload not found, no logs available." });
     }

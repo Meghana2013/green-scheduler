@@ -20,7 +20,7 @@ module.exports = function (io) {
     try {
       const errors = validateWorkload(req.body);
       if (errors.length) return res.status(400).json({ errors });
-      const w = new Workload({
+      const payload = {
         tenantId:req.tenantId,
         name: req.body.name,
         type: req.body.type,
@@ -30,9 +30,9 @@ module.exports = function (io) {
         targetCluster: req.body.cluster || undefined,
         priority: req.body.type.toLowerCase() === 'critical' ? 10 : 1,
         submittedAt: new Date(),
-      });
+      };
 
-      await require("../services/entitlements.cjs").allocate(req.tenantId,"workloads",session=>w.save({session}));
+      const w=await require("../services/entitlements.cjs").allocate(req.tenantId,"workloads",async session=>(await Workload.create([payload],{session}))[0]);
       io.emit("workload:new", w);
       const result = await scheduleNewWorkload(io, w,req.tenantId);
 
@@ -44,7 +44,7 @@ module.exports = function (io) {
       });
 
     } catch (err) {
-      console.error("schedule workload error:", err);
+      console.error("Workload submission failed");
       res.status(err.status||500).json({ok:false,error:err.status?err.message:"Submission failed"});
     }
   });
