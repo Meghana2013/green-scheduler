@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import {useState} from "react";
+import {BrowserRouter,Routes,Route,Navigate} from "react-router-dom";
 import Landing from "./v2/Landing";
 import Dashboard from "./v2/Dashboard";
-import CaspianDashboardRecreation from "./pages/CaspianDashboardRecreation";
-export default function App(){return <BrowserRouter><Routes><Route path="/" element={<Landing/>}/><Route path="/dashboard" element={<Dashboard/>}/><Route path="/legacy" element={<CaspianDashboardRecreation/>}/></Routes></BrowserRouter>}
+import Auth from "./v2/Auth";
+import {request,setToken} from "./v2/api";
+export default function App(){const [role,R]=useState(null),[error,E]=useState("");async function logout(){try{await request("auth/logout","POST");setToken(null);R(null);E("");}catch(e){E(e.message);}}return <BrowserRouter><Routes><Route path="/" element={<Landing/>}/><Route path="/login" element={role?<Navigate to="/dashboard" replace/>:<Auth onLogin={R}/>}/><Route path="/dashboard" element={!role?<Navigate to="/login" replace/>:<><div style={{padding:12}}><button onClick={logout}>Sign out</button><span role="status">{error}</span></div>{role==="operator"?<Dashboard/>:<main style={{padding:32}}>Account created. Shared workspace access is not granted until an administrator authorizes it.</main>}</>}/><Route path="/legacy" element={<Navigate to="/dashboard" replace/>}/></Routes></BrowserRouter>}
