@@ -5,6 +5,11 @@ const { scheduleNewWorkload } = require("../engine/scheduler.cjs");
 module.exports = function (io) {
   const router = express.Router();
 
+  router.get("/", async (req, res) => {
+    try { res.json(await Workload.find().sort({ submittedAt: -1 }).lean()); }
+    catch (err) { res.status(500).json({ error: "Unable to load workloads" }); }
+  });
+
   // Create workload + schedule it
   router.post("/", async (req, res) => {
     try {
@@ -18,7 +23,7 @@ module.exports = function (io) {
       });
 
       await w.save();
-io.emit("workload:new", savedWorkload);
+      io.emit("workload:new", w);
       const result = await scheduleNewWorkload(io, w);
 
       res.json({
