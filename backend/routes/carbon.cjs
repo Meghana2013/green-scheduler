@@ -1,0 +1,6 @@
+const express=require("express"),Cluster=require("../models/cluster.cjs"),Reading=require("../models/CarbonReading.cjs");
+const {createCarbonClient}=require("../services/carbon.cjs");
+module.exports=function(io){const router=express.Router(),client=createCarbonClient();let busy=false;
+router.get("/:id/history",async(req,res)=>{try{res.json(await Reading.find({clusterId:req.params.id}).sort({observedAt:-1}).limit(168).lean());}catch{res.status(500).json({error:"History unavailable"});}});
+router.post("/refresh",async(req,res)=>{if(process.env.ENABLE_CARBON_REFRESH!=="true")return res.status(503).json({error:"Carbon refresh disabled"});if(busy)return res.status(409).json({error:"Refresh in progress"});busy=true;try{const clusters=await Cluster.find({status:"active"}).limit(100).lean();const results=[];for(const c of clusters){try{const r=await client.lookup(c.latitude,c.longitude);await Reading.updateOne({clusterId:String(c._id),observedAt:r.observedAt,latitude:r.latitude,longitude:r.longitude},{$set:r},{upsert:true});await Cluster.updateOne({_id:c._id,latitude:c.latitude,longitude:c.longitude},{$set:{carbonReading:r}});results.push({id:c._id,ok:true});}catch{results.push({id:c._id,ok:false});}}io.emit("clusters:update");res.json({results});}catch{res.status(500).json({error:"Refresh failed"});}finally{busy=false;}});
+return router;};
