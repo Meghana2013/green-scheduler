@@ -44,6 +44,8 @@ module.exports = function createScheduler({
       for (const job of pendingJobs) {
         const bestCluster = await pickBestCluster(job);
 
+        if (!bestCluster) continue;
+
         await WorkloadModel.updateOne(
           { _id: job._id },
           {
@@ -75,9 +77,8 @@ module.exports = function createScheduler({
                         name: "task",
                         image: "alpine",
                         command: [
-                          "sh",
-                          "-c",
-                          `echo Running workload ${job.name}`,
+                          "echo",
+                          `Running workload ${job.name}`,
                         ],
                       },
                     ],
