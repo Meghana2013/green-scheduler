@@ -34,7 +34,9 @@ app.use("/api/auth",require("./routes/auth.cjs")(User,Session));
 const Membership=require("./models/Membership.cjs"),Organization=require("./models/Organization.cjs"),tenant=require("./services/tenant.cjs");
 app.use("/api",auth.requireSession(Session));
 app.use("/api/organizations",require("./routes/organizations.cjs")(Membership,Organization));
-app.use("/api",tenant.resolve(Membership,Organization),tenant.tenantAuthorize);
+app.use("/api",tenant.resolve(Membership,Organization));
+app.use("/api/subscriptions",require("./routes/subscriptions.cjs")());
+app.use("/api",tenant.tenantAuthorize,(req,res,next)=>req.method==="GET"||/^\/workloads\/[^/]+\/cancel\/?$/.test(req.path)?next():require("./services/entitlements.cjs").gate(req,res,next));
 
 app.use("/api/users",require("./routes/users.cjs")(User));
 // HTTP + Socket server
@@ -146,6 +148,6 @@ app.get("/api/logs/:id", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 connectDatabase(mongoose).then(async () => {
-  await Promise.all([User,Session,Membership,Organization,require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
+  await Promise.all([User,Session,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });

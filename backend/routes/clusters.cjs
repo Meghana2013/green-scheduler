@@ -21,12 +21,11 @@ module.exports = function(io) {
   router.post("/", async (req, res) => {
     try {
       const errors=validateCluster(req.body); if(errors.length) return res.status(400).json({errors});
-      const c = await Cluster.create({...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0});
+      const c = await require("../services/entitlements.cjs").allocate(req.tenantId,"clusters",async session=>(await Cluster.create([{...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0}],{session}))[0]);
       io.emit("cluster:created", c);
       res.json(c);
     } catch (e) {
-      console.error("clusters:post", e);
-      res.status(500).json({ error: "failed" });
+      res.status(e.status||500).json({error:e.status?e.message:"failed"});
     }
   });
 

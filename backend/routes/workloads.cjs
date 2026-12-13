@@ -32,7 +32,7 @@ module.exports = function (io) {
         submittedAt: new Date(),
       });
 
-      await w.save();
+      await require("../services/entitlements.cjs").allocate(req.tenantId,"workloads",session=>w.save({session}));
       io.emit("workload:new", w);
       const result = await scheduleNewWorkload(io, w,req.tenantId);
 
@@ -45,7 +45,7 @@ module.exports = function (io) {
 
     } catch (err) {
       console.error("schedule workload error:", err);
-      res.status(500).json({ ok: false });
+      res.status(err.status||500).json({ok:false,error:err.status?err.message:"Submission failed"});
     }
   });
 
