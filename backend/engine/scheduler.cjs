@@ -29,7 +29,7 @@ async function cancelWorkload(io,id){
  if(job.status==="cancelled"){result=job;return;}
  if(!["pending","scheduled"].includes(job.status))throw Object.assign(new Error("Cannot cancel this state"),{status:409});
  if(job.status==="scheduled"){
- if(job.allocationVersion!==2)throw Object.assign(new Error("Legacy reservation requires reconciliation"),{status:409});
+ if(job.allocationVersion!==2||![job.cpu,job.memory].every(v=>Number.isFinite(v)&&v>0))throw Object.assign(new Error("Legacy reservation requires reconciliation"),{status:409});
  const released=await Cluster.updateOne({_id:job.assignedClusterId,cpuAllocated:{$gte:job.cpu},memoryAllocated:{$gte:job.memory},workloads:{$gte:1}},{$inc:{cpuAllocated:-job.cpu,memoryAllocated:-job.memory,workloads:-1}},{session});
  if(released.modifiedCount!==1)throw Object.assign(new Error("Allocation mismatch"),{status:409});
  }
