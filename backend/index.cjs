@@ -31,7 +31,10 @@ app.get("/api/health", (req, res) => {
 const User=require("./models/User.cjs"),Session=require("./models/Session.cjs");
 const auth=require("./services/auth.cjs");
 app.use("/api/auth",require("./routes/auth.cjs")(User,Session));
-app.use("/api",auth.requireSession(Session),require('./services/rbac.cjs').authorize);
+const Membership=require("./models/Membership.cjs"),Organization=require("./models/Organization.cjs"),tenant=require("./services/tenant.cjs");
+app.use("/api",auth.requireSession(Session));
+app.use("/api/organizations",require("./routes/organizations.cjs")(Membership,Organization));
+app.use("/api",tenant.resolve(Membership,Organization),tenant.tenantAuthorize);
 
 app.use("/api/users",require("./routes/users.cjs")(User));
 // HTTP + Socket server
@@ -143,5 +146,5 @@ app.get("/api/logs/:id", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 connectDatabase(mongoose).then(() => {
-  server.listen(PORT, () => {console.log("Server listening on port", PORT);if(process.env.ENABLE_CARBON_REFRESH==="true"&&process.env.ENABLE_CARBON_AUTO==="true"&&process.env.ELECTRICITY_MAPS_API_KEY)carbonRouter.collector.start();});
+  server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });
