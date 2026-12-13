@@ -1,0 +1,4 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+test("Mongoose schema validation without database connection",()=>{const mongoose=require("mongoose");const schema=new mongoose.Schema({cpu:{type:Number,required:true,min:1}});const Model=mongoose.model("OfflineCompatibilityFixture",schema);assert.ok(new Model({cpu:0}).validateSync());assert.equal(new Model({cpu:2}).validateSync(),undefined);assert.equal(mongoose.connection.readyState,0);});
+test("UUID module supports dynamic import from CommonJS",async()=>{const {v4,validate}=await import("uuid");assert.equal(validate(v4()),true);});
+test("MongoDB driver exposes transaction interface without connecting",()=>{const mongoose=require("mongoose");assert.equal(typeof mongoose.mongo.MongoClient.prototype.startSession,"function");});
