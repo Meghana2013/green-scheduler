@@ -1,16 +1,2 @@
-import mongoose from "mongoose";
-
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true
-    });
-    console.log("✅ MongoDB Connected");
-  } catch (err) {
-    console.error("❌ DB Error:", err.message);
-    process.exit(1);
-  }
-};
-
-export default connectDB;
+// Legacy compatibility entry point; use config/database.cjs for new code.
+module.exports = require("./database.cjs").connectDatabase;
