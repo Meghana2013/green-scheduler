@@ -27,10 +27,7 @@ const io = new Server(server, {
 // ---------------------------
 // 1️⃣ CONNECT TO MONGODB
 // ---------------------------
-mongoose
-  .connect(process.env.MONGO_URL || "mongodb://127.0.0.1:27017/caspian")
-  .then(() => console.log("MongoDB connected ✔"))
-  .catch((err) => console.error("MongoDB error:", err.message));
+const { connectDatabase } = require("./config/database.cjs");
 
 // ---------------------------
 // 2️⃣ INITIALIZE KUBERNETES (SAFE MODE)
@@ -140,6 +137,6 @@ app.get("/api/logs/:id", async (req, res) => {
 // ---------------------------
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
-  console.log("Server listening on port", PORT);
-});
+connectDatabase(mongoose).then(() => {
+  server.listen(PORT, () => console.log("Server listening on port", PORT));
+}).catch(() => { console.error("Database startup failed"); process.exit(1); });
