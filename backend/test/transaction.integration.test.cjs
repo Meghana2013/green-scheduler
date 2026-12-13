@@ -8,7 +8,7 @@ test("transactional scheduling and repeated cancellation",{skip:process.env.RUN_
  await C.createCollection();await W.createCollection();
  const {scheduleNewWorkload,cancelWorkload}=require("../engine/scheduler.cjs");
  const io={emit(){}};
- const c=await C.create({name:"test",status:"active",cpuCapacity:4,memoryCapacity:8,cpuAllocated:0,memoryAllocated:0,workloads:0,carbonIntensity:100});
+ const c=await C.create({name:"test",status:"active",cpuCapacity:4,memoryCapacity:8,cpuAllocated:0,memoryAllocated:0,workloads:0,carbonIntensity:100,latitude:0,longitude:0,carbonReading:{intensity:100,observedAt:new Date(),estimated:false,latitude:0,longitude:0,zone:'TEST',source:'fixture'}});
  const w=await W.create({name:"test",type:"flexible",cpu:4,memory:8,status:"pending"});
  assert.equal((await scheduleNewWorkload(io,w)).success,true);
  assert.equal((await C.findById(c._id)).cpuAllocated,4);
