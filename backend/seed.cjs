@@ -5,7 +5,12 @@ const axios = require("axios");
 const Cluster = require("./models/cluster.cjs");
 const Workload = require("./models/Workload.cjs");
 
-const MONGO = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/green-scheduler";
+require("dotenv").config();
+const { databaseUrl } = require("./config/database.cjs");
+const MONGO = databaseUrl();
+if (process.env.ALLOW_DEV_SEED !== "true" || MONGO !== "mongodb://127.0.0.1:27017/caspian_dev") {
+  throw new Error("Seeding requires explicit opt-in and local caspian_dev database");
+}
 const API = process.env.API_BASE || "http://localhost:5000/api";
 
 async function run() {
