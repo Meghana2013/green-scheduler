@@ -73,7 +73,8 @@ if (scheduler && k8sClient) {
 // ---------------------------
 
 // Analytics API (always available)
-app.use("/api/carbon", require("./routes/carbon.cjs")(io));
+const carbonRouter=require("./routes/carbon.cjs")(io);
+app.use("/api/carbon",carbonRouter);
 app.use("/api/analytics", require("./routes/analytics.cjs")(io));
 
 // Clusters API
@@ -127,5 +128,5 @@ app.get("/api/logs/:id", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 connectDatabase(mongoose).then(() => {
-  server.listen(PORT, () => console.log("Server listening on port", PORT));
+  server.listen(PORT, () => {console.log("Server listening on port", PORT);if(process.env.ENABLE_CARBON_REFRESH==="true"&&process.env.ENABLE_CARBON_AUTO==="true"&&process.env.ELECTRICITY_MAPS_API_KEY)carbonRouter.collector.start();});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });
