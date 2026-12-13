@@ -1,0 +1,5 @@
+const test=require("node:test"),assert=require("node:assert/strict");const {createCarbonClient,fresh}=require("../services/carbon.cjs");const now=Date.parse("2026-01-01T12:00:00Z");const payload={zone:"TEST",flowTraced:true,emissionFactorType:"lifecycle",data:{value:0,datetime:new Date(now).toISOString(),isEstimated:false}};
+test("zero intensity and cache",async()=>{let calls=0;const c=createCarbonClient({token:"test",clock:()=>now,fetcher:async()=>{calls++;return {ok:true,json:async()=>payload}}});assert.equal((await c.lookup(0,0)).intensity,0);await c.lookup(0,0);assert.equal(calls,1)});
+test("stale and estimated readings rejected",()=>{assert.equal(fresh({intensity:100,estimated:false,observedAt:new Date(now-10800000)},now),false);assert.equal(fresh({intensity:100,estimated:true,observedAt:new Date(now)},now),false)});
+test("provider failure has no fake fallback",async()=>{const c=createCarbonClient({token:"test",fetcher:async()=>({ok:false,status:503})});await assert.rejects(c.lookup(0,0),/unavailable/)});
+test("invalid coordinates rejected",async()=>{await assert.rejects(createCarbonClient({token:"test"}).lookup(91,0),/coordinates/)});
