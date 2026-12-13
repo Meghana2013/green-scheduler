@@ -6,7 +6,7 @@ const cors = require("cors");
 const mongoose = require("mongoose");
 const { Server } = require("socket.io");
 
-const createK8sClient = require("./services/k8s/k8sClient.cjs");
+
 const createScheduler = require("./services/scheduler.cjs");
 
 // Models
@@ -17,6 +17,10 @@ const Workload = require("./models/Workload.cjs");
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.get("/api/health", (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "connected" : "unavailable" });
+});
 
 // HTTP + Socket server
 const server = http.createServer(app);
@@ -32,7 +36,7 @@ const { connectDatabase } = require("./config/database.cjs");
 // ---------------------------
 // 2️⃣ INITIALIZE KUBERNETES (SAFE MODE)
 // ---------------------------
-let k8sClient = process.env.ENABLE_K8S === "true" ? createK8sClient() : null; // returns null if kubeconfig missing
+let k8sClient = null; // Kubernetes execution deferred until Phase 2 safety checks // returns null if kubeconfig missing
 let cleanupService = null;
 
 // Only create cleanup service if Kubernetes client works
@@ -84,11 +88,7 @@ app.use("/api/settings", require("./routes/settingsRoutes.cjs"));
 
 // Kubernetes Cleanup Route (ONLY IF K8s connected)
 if (k8sClient) {
-  const k8sCleanupRoute = require("./routes/k8sCleanup.cjs")(
-    cleanupService,
-    k8sClient.k8sApi
-  );
-  app.use("/api/k8s", k8sCleanupRoute);
+  console.log("Kubernetes cleanup routes disabled pending ownership checks");
 } else {
   console.log("⚠ /api/k8s routes disabled — Kubernetes offline");
 }
@@ -117,7 +117,7 @@ app.get("/api/logs/:id", async (req, res) => {
       `Workload "${workload.name}" scheduling initiated...`,
       `Classified as: ${workload.type.toUpperCase()}`,
       `Evaluating cluster carbon scores...`,
-      `Selected cluster: ${workload.cluster?.name || "AUTO-SELECTED (Greenest available)"}`,
+      `Selected cluster: ${workload.cluster || "AUTO-SELECTED (Greenest available)"}`,
       `Allocated CPU: ${workload.cpu} cores, Memory: ${workload.memory} GB`,
       `Deployment simulated on cluster ✔`,
       `Carbon saved estimate: ~2 kg CO₂`,
@@ -125,7 +125,7 @@ app.get("/api/logs/:id", async (req, res) => {
       `Demo logs generated at: ${new Date().toLocaleTimeString()}`
     ];
 
-    return res.json({ logs: demoLogs });
+    return res.json({ logs: demoLogs, simulated: true });
 
   } catch (err) {
     return res.status(500).json({ error: "Error fetching demo logs." });
