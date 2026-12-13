@@ -58,7 +58,7 @@ jobs:
           npm install --prefix /tmp/caspian-browser --save-exact --ignore-scripts playwright@1.57.0
           npm audit --prefix /tmp/caspian-browser --audit-level=low --package-lock-only || exit 1
           /tmp/caspian-browser/node_modules/.bin/playwright install --with-deps chromium
-          NODE_PATH=/tmp/caspian-browser/node_modules node backend/test/system-browser.cjs
+          NODE_PATH=/tmp/caspian-browser/node_modules node backend/scripts/system-browser.cjs
       - name: Frontend dependency audit
         working-directory: frontend
         run: npm audit --audit-level=low --json
