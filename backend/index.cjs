@@ -28,11 +28,16 @@ app.get("/api/health", (req, res) => {
   res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "connected" : "unavailable" });
 });
 
+const User=require("./models/User.cjs"),Session=require("./models/Session.cjs");
+const auth=require("./services/auth.cjs");
+app.use("/api/auth",require("./routes/auth.cjs")(User,Session));
+app.use("/api",auth.requireSession(Session),auth.requireOperator);
+
 // HTTP + Socket server
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: (origin,cb)=>cb(null,allowedOrigin(origin)) },
-  allowRequest: (req,cb)=>cb(null,allowedOrigin(req.headers.origin)),
+  allowRequest: (req,cb)=>cb(null,false), // disabled until authenticated tenant-scoped events
 });
 
 // ---------------------------
