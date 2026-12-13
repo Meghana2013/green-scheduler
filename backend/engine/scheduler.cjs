@@ -1,6 +1,7 @@
 const mongoose=require("mongoose");
 const Cluster=require("../models/cluster.cjs");
 const Workload=require("../models/Workload.cjs");
+const {fresh}=require("../services/carbon.cjs");
 const {rankClusters}=require("./placement.cjs");
 async function scheduleNewWorkload(io,workload){
  let result;
@@ -8,12 +9,13 @@ async function scheduleNewWorkload(io,workload){
  result={success:false,reason:"Workload not pending"};
  const job=await Workload.findOne({_id:workload._id,status:"pending"}).session(session);
  if(!job)return;
- const candidates=rankClusters(job,await Cluster.find().session(session).lean());
+ const clusters=await Cluster.find().session(session).lean();
+ const candidates=rankClusters(job,clusters.filter(c=>fresh(c.carbonReading)&&c.latitude===c.carbonReading.latitude&&c.longitude===c.carbonReading.longitude).map(c=>({...c,carbonIntensity:c.carbonReading.intensity})));
  const c=candidates[0];
  if(!c){const expired=job.deadline&&job.deadline.getTime()<=Date.now();job.status=expired?"expired":"pending";job.schedulingReason=expired?"Deadline elapsed":"No eligible cluster";await job.save({session});result.reason=job.schedulingReason;return;}
  const reserved=await Cluster.findOneAndUpdate({_id:c._id,cpuAllocated:c.cpuAllocated,memoryAllocated:c.memoryAllocated,status:"active"},{$inc:{cpuAllocated:job.cpu,memoryAllocated:job.memory,workloads:1}},{new:true,session});
  if(!reserved)throw new Error("Reservation conflict");
- Object.assign(job,{status:"scheduled",cluster:reserved.name,assignedClusterId:String(reserved._id),carbonIntensity:reserved.carbonIntensity,carbonSavedGrams:null,scheduledAt:new Date(),schedulingReason:"Lowest carbon among eligible clusters",allocationVersion:2,carbonSaved:undefined});
+ Object.assign(job,{status:"scheduled",cluster:reserved.name,assignedClusterId:String(reserved._id),carbonIntensity:c.carbonIntensity,carbonSavedGrams:null,scheduledAt:new Date(),schedulingReason:"Lowest fresh provider carbon intensity among eligible clusters",allocationVersion:2,carbonSaved:undefined});
  await job.save({session});result={success:true,cluster:reserved};
  });
  io.emit("workload:update",await Workload.findById(workload._id).lean());io.emit("clusters:update",await Cluster.find().lean());return result;
