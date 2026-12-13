@@ -9,7 +9,7 @@ module.exports = function(io) {
   // GET /api/clusters
   router.get("/", async (req, res) => {
     try {
-      const clusters = await Cluster.find().sort({ name: 1 }).lean();
+      const clusters = await Cluster.find({tenantId:req.tenantId}).sort({ name: 1 }).lean();
       res.json(clusters);
     } catch (e) {
       console.error("clusters:get", e);
@@ -21,7 +21,7 @@ module.exports = function(io) {
   router.post("/", async (req, res) => {
     try {
       const errors=validateCluster(req.body); if(errors.length) return res.status(400).json({errors});
-      const c = await Cluster.create({...req.body,status:req.body.status||"active",workloads:0});
+      const c = await Cluster.create({...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0});
       io.emit("cluster:created", c);
       res.json(c);
     } catch (e) {
@@ -34,7 +34,7 @@ module.exports = function(io) {
   router.patch("/:id", async (req, res) => {
     try {
       const errors=validateCluster(req.body,true); if(errors.length) return res.status(400).json({errors});
-      const filter={_id:req.params.id};
+      const filter={_id:req.params.id,tenantId:req.tenantId};
       if("cpuCapacity" in req.body) filter.cpuAllocated={$lte:req.body.cpuCapacity};
       if("memoryCapacity" in req.body) filter.memoryAllocated={$lte:req.body.memoryCapacity};
       const c=await Cluster.findOneAndUpdate(filter,{$set:req.body},{new:true,runValidators:true});
