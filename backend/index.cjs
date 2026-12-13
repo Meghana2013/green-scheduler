@@ -30,11 +30,13 @@ app.get("/api/health", (req, res) => {
 
 const User=require("./models/User.cjs"),Session=require("./models/Session.cjs");
 const auth=require("./services/auth.cjs");
+app.use("/api/auth/verification",require("./routes/verification.cjs")(User,Session));
 app.use("/api/auth",require("./routes/auth.cjs")(User,Session));
 const Membership=require("./models/Membership.cjs"),Organization=require("./models/Organization.cjs"),tenant=require("./services/tenant.cjs");
 app.use("/api",auth.requireSession(Session));
 app.use("/api/organizations",require("./routes/organizations.cjs")(Membership,Organization));
 app.use("/api",tenant.resolve(Membership,Organization));
+app.use("/api/onboarding",require("./routes/onboarding.cjs")());
 app.use("/api/subscriptions",require("./routes/subscriptions.cjs")());
 app.use("/api",tenant.tenantAuthorize,(req,res,next)=>req.method==="GET"||/^\/workloads\/[^/]+\/cancel\/?$/.test(req.path)?next():require("./services/entitlements.cjs").gate(req,res,next));
 
