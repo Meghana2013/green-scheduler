@@ -41,7 +41,7 @@ jobs:
         working-directory: backend
         env:
           RUN_TENANT_INTEGRATION: 'true'
-        run: node --test test/tenant-db.test.cjs test/team-db.test.cjs test/billing-db.test.cjs test/onboarding-db.test.cjs test/audit-db.test.cjs test/transaction.integration.test.cjs test/saas-db.test.cjs test/mutation-db.test.cjs test/rbac-http.test.cjs
+        run: node --test test/tenant-db.test.cjs test/team-db.test.cjs test/billing-db.test.cjs test/onboarding-db.test.cjs test/audit-db.test.cjs test/transaction.integration.test.cjs test/saas-db.test.cjs test/mutation-db.test.cjs test/legacy-migration-db.test.cjs test/rbac-http.test.cjs
       - name: Frontend isolated tests
         working-directory: frontend
         run: npm test

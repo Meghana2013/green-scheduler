@@ -5,13 +5,15 @@ const positive=x=>Number.isFinite(x)&&x>0;
 const compare=(a,b)=>a<b?-1:a>b?1:0;
 function plan(input,mapping){
  if(!input||!Array.isArray(input.organizations)||!mapping||typeof mapping!=="object"||Array.isArray(mapping))throw Error("Explicit mapping and snapshot required");
- const orgs=new Set(input.organizations.filter(o=>o.active===true&&id(o._id)).map(o=>o._id));
+ const orgs=new Set(),seenOrgs=new Set();
+ for(const o of input.organizations){if(!o||!id(o._id)||typeof o.active!=="boolean"||seenOrgs.has(o._id))throw Error("Invalid or duplicate organization");seenOrgs.add(o._id);if(o.active)orgs.add(o._id);}
+ for(const [key,value] of Object.entries(mapping))if(!/^(clusters|workloads|settings|carbonreadings):[a-f0-9]{24}$/.test(key)||!id(value))throw Error("Invalid mapping entry");
  const issues=[],changes=[],allocations=[],rows={},used=new Set();
  const issue=(collection,record,code)=>issues.push({collection,record,code});
  for(const kind of kinds){
   if(!Array.isArray(input[kind]))throw Error("Missing collection "+kind);
   rows[kind]=new Map();
-  for(const row of input[kind]){
+  for(const row of [...input[kind]].sort((a,b)=>compare(String(a?._id),String(b?._id)))){
    if(!row||!id(row._id))throw Error("Invalid record ID in "+kind);
    if(rows[kind].has(row._id))throw Error("Duplicate record ID in "+kind);
    const key=kind+":"+row._id, mapped=Object.hasOwn(mapping,key),owner=row.tenantId;
@@ -41,8 +43,8 @@ function plan(input,mapping){
   if(expected.cpu>c.cpuCapacity||expected.memory>c.memoryCapacity)issue("clusters",c._id,"over-capacity");
   if(Object.keys(expected).some(k=>expected[k]!==actual[k])){issue("clusters",c._id,"allocation-mismatch");allocations.push({record:c._id,actual,expected});}
  }
- for(const s of rows.settings.values()){if(!s.tenantId)continue;if(settings.has(s.tenantId)){issue("settings",s._id,"duplicate-tenant-settings");issue("settings",settings.get(s.tenantId),"duplicate-tenant-settings");}else settings.set(s.tenantId,s._id);}
- for(const r of rows.carbonreadings.values()){const c=rows.clusters.get(r.clusterId);if(!c||!r.tenantId||c.tenantId!==r.tenantId)issue("carbonreadings",r._id,"orphan-or-cross-tenant-cluster");const key=JSON.stringify([r.clusterId,r.observedAt,r.latitude,r.longitude]);if(readings.has(key))issue("carbonreadings",r._id,"duplicate-reading");readings.add(key);}
+ for(const s of rows.settings.values()){if(s.carbonMode!==undefined&&!["auto","manual"].includes(s.carbonMode)||s.schedulerInterval!==undefined&&(!Number.isInteger(s.schedulerInterval)||s.schedulerInterval<15||s.schedulerInterval>3600))issue("settings",s._id,"invalid-settings");if(!s.tenantId)continue;if(settings.has(s.tenantId)){issue("settings",s._id,"duplicate-tenant-settings");issue("settings",settings.get(s.tenantId),"duplicate-tenant-settings");}else settings.set(s.tenantId,s._id);}
+ for(const r of rows.carbonreadings.values()){const c=rows.clusters.get(r.clusterId);if(!c||!r.tenantId||c.tenantId!==r.tenantId)issue("carbonreadings",r._id,"orphan-or-cross-tenant-cluster");if(typeof r.observedAt!=="string"||!Number.isFinite(Date.parse(r.observedAt))||new Date(r.observedAt).toISOString()!==r.observedAt||!Number.isFinite(r.latitude)||Math.abs(r.latitude)>90||!Number.isFinite(r.longitude)||Math.abs(r.longitude)>180||!Number.isFinite(r.intensity)||r.intensity<0)issue("carbonreadings",r._id,"invalid-reading");const key=JSON.stringify([r.clusterId,r.observedAt,r.latitude,r.longitude]);if(readings.has(key))issue("carbonreadings",r._id,"duplicate-reading");readings.add(key);}
  const sort=a=>a.sort((x,y)=>compare(JSON.stringify(x),JSON.stringify(y)));
  const report={version:1,mode:"read-only",counts:Object.fromEntries(kinds.map(k=>[k,rows[k].size])),changes:sort(changes),issues:sort(issues),allocations:sort(allocations),ready:issues.length===0};
  return {...report,digest:createHash("sha256").update(JSON.stringify(report)).digest("hex")};
