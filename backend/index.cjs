@@ -73,6 +73,7 @@ if (scheduler && k8sClient) {
 // ---------------------------
 
 // Analytics API (always available)
+app.use("/api/carbon", require("./routes/carbon.cjs")(io));
 app.use("/api/analytics", require("./routes/analytics.cjs")(io));
 
 // Clusters API
@@ -113,19 +114,7 @@ app.get("/api/logs/:id", async (req, res) => {
       return res.status(404).json({ error: "Workload not found, no logs available." });
     }
 
-    const demoLogs = [
-      `Workload "${workload.name}" scheduling initiated...`,
-      `Classified as: ${workload.type.toUpperCase()}`,
-      `Evaluating cluster carbon scores...`,
-      `Selected cluster: ${workload.cluster || "AUTO-SELECTED (Greenest available)"}`,
-      `Allocated CPU: ${workload.cpu} cores, Memory: ${workload.memory} GB`,
-      `Deployment simulated on cluster ✔`,
-      `Carbon saved estimate: ~2 kg CO₂`,
-      `Workload execution simulated successfully ✔`,
-      `Demo logs generated at: ${new Date().toLocaleTimeString()}`
-    ];
-
-    return res.json({ logs: demoLogs, simulated: true });
+    return res.json({ logs: [], available: false, reason: "Execution not enabled" });
 
   } catch (err) {
     return res.status(500).json({ error: "Error fetching demo logs." });
