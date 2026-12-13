@@ -15,8 +15,14 @@ const Workload = require("./models/Workload.cjs");
 
 // Express app setup
 const app = express();
-app.use(cors());
-app.use(express.json());
+const {originPolicy,headers,limiter}=require("./services/security.cjs");
+const allowedOrigin=originPolicy(process.env.ALLOWED_ORIGINS);
+app.disable("x-powered-by");
+app.use(headers);
+app.use((req,res,next)=>allowedOrigin(req.get("origin"))?next():res.status(403).json({error:"Origin denied"}));
+app.use(cors({origin:(origin,cb)=>cb(null,allowedOrigin(origin))}));
+app.use("/api",limiter());
+app.use(express.json({limit:"32kb"}));
 app.get("/api/health", (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ ok: ready, database: ready ? "connected" : "unavailable" });
@@ -25,7 +31,8 @@ app.get("/api/health", (req, res) => {
 // HTTP + Socket server
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: "*" },
+  cors: { origin: (origin,cb)=>cb(null,allowedOrigin(origin)) },
+  allowRequest: (req,cb)=>cb(null,allowedOrigin(req.headers.origin)),
 });
 
 // ---------------------------
