@@ -99,6 +99,12 @@ jobs:
           npm test
           npm audit --json > "$RUNNER_TEMP/backend-major-audit.json" || true
           cat "$RUNNER_TEMP/backend-major-audit.json"
+          echo MAJOR_BEGIN_backend_manifest
+          cat package.json
+          echo MAJOR_END_backend_manifest
+          echo MAJOR_BEGIN_backend_lock
+          cat package-lock.json
+          echo MAJOR_END_backend_lock
           cd ../frontend
           npm install --package-lock-only --ignore-scripts --save-dev --save-exact vite@8.4.2 @vitejs/plugin-react@latest
           npm ci --ignore-scripts
@@ -106,3 +112,9 @@ jobs:
           npm run build
           npm audit --json > "$RUNNER_TEMP/frontend-major-audit.json" || true
           cat "$RUNNER_TEMP/frontend-major-audit.json"
+          echo MAJOR_BEGIN_frontend_manifest
+          cat package.json
+          echo MAJOR_END_frontend_manifest
+          echo MAJOR_BEGIN_frontend_lock
+          cat package-lock.json
+          echo MAJOR_END_frontend_lock
