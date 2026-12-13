@@ -35,7 +35,7 @@ mongoose
 // ---------------------------
 // 2️⃣ INITIALIZE KUBERNETES (SAFE MODE)
 // ---------------------------
-let k8sClient = createK8sClient(); // returns null if kubeconfig missing
+let k8sClient = process.env.ENABLE_K8S === "true" ? createK8sClient() : null; // returns null if kubeconfig missing
 let cleanupService = null;
 
 // Only create cleanup service if Kubernetes client works
@@ -44,7 +44,7 @@ if (k8sClient) {
   cleanupService = createCleanupService({
     k8sApi: k8sClient.k8sApi,
   });
-  cleanupService.start();
+  // Automatic cleanup disabled until ownership-scoped deletion is implemented.
 } else {
   console.log("⚠ Kubernetes disabled — no kubeconfig found.");
 }
@@ -75,7 +75,7 @@ if (scheduler && k8sClient) {
 app.use("/api/analytics", require("./routes/analytics.cjs")(io));
 
 // Clusters API
-app.use("/api/clusters", require("./routes/clusters.cjs"));
+app.use("/api/clusters", require("./routes/clusters.cjs")(io));
 
 // Workloads API
 app.use("/api/workloads", require("./routes/workloads.cjs")(io));
