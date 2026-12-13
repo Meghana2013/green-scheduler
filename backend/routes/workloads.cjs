@@ -1,7 +1,7 @@
 const express = require("express");
 const { validateWorkload } = require("../validation/workload.cjs");
 const Workload = require("../models/Workload.cjs");
-const { scheduleNewWorkload } = require("../engine/scheduler.cjs");
+const { scheduleNewWorkload, cancelWorkload } = require("../engine/scheduler.cjs");
 
 module.exports = function (io) {
   const router = express.Router();
@@ -11,6 +11,10 @@ module.exports = function (io) {
     catch (err) { res.status(500).json({ error: "Unable to load workloads" }); }
   });
 
+  router.post("/:id/cancel",async(req,res)=>{
+    try{const job=await cancelWorkload(io,req.params.id);if(!job)return res.status(404).json({error:"Workload not found"});res.json(job);}
+    catch(e){res.status(e.status||500).json({error:e.status?e.message:"Cancellation failed"});}
+  });
   // Create workload + schedule it
   router.post("/", async (req, res) => {
     try {
