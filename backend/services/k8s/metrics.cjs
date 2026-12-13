@@ -28,13 +28,7 @@ module.exports = function createMetricsService({ k8sApi }) {
       };
     } catch (err) {
       // If K8s is absent (your case), return mock metrics
-      return {
-        ok: true,
-        cpu_millicores: Math.floor(Math.random() * 500) + 100,
-        memory_mb: Math.floor(Math.random() * 2000) + 500,
-        podsRunning: Math.floor(Math.random() * 8),
-        mock: true
-      };
+      return { ok: false, cpu_millicores: null, memory_mb: null, podsRunning: null, mock: false, unavailable: true };
     }
   }
 
