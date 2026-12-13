@@ -1,5 +1,6 @@
 // index.cjs
-require("dotenv").config();
+if(process.env.NODE_ENV!=="production")require("dotenv").config({quiet:true});
+const runtime=require("./config/runtime.cjs");let config;try{config=runtime.validate();}catch(e){console.error(e.message);process.exit(1);}
 const express = require("express");
 const http = require("http");
 const cors = require("cors");
@@ -16,8 +17,10 @@ const Workload = require("./models/Workload.cjs");
 // Express app setup
 const app = express();
 const {originPolicy,headers,limiter}=require("./services/security.cjs");
-const allowedOrigin=originPolicy(process.env.ALLOWED_ORIGINS);
+const allowedOrigin=originPolicy(config.origins);
 app.disable("x-powered-by");
+app.set("trust proxy",config.proxies.length?config.proxies:false);
+app.use(runtime.transport(config));
 app.use(headers);
 app.use((req,res,next)=>allowedOrigin(req.get("origin"))?next():res.status(403).json({error:"Origin denied"}));
 app.use(cors({origin:(origin,cb)=>cb(null,allowedOrigin(origin))}));
@@ -150,10 +153,11 @@ app.get("/api/logs/:id", async (req, res) => {
 // ---------------------------
 // 5️⃣ START SERVER
 // ---------------------------
-const PORT = process.env.PORT || 5000;
+const PORT = config.port;
 
 connectDatabase(mongoose).then(async () => {
   require("./services/audit.cjs").config();
   await Promise.all([require("./models/AuditEvent.cjs"),User,Session,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
+  server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=5000;
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });
