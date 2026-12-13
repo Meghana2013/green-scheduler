@@ -1,0 +1,6 @@
+const test=require("node:test"),assert=require("node:assert/strict"),A=require("../services/auth.cjs");
+test("salted password hashes verify and differ",async()=>{const p="example-password-123",a=await A.hashPassword(p),b=await A.hashPassword(p);assert.notEqual(a,b);assert.equal(await A.verifyPassword(p,a),true);assert.equal(await A.verifyPassword("wrong-password-123",a),false);});
+test("reject malformed credentials",async()=>{assert.equal(A.validPassword("short"),false);assert.equal(await A.verifyPassword("example-password-123","bad"),false);assert.equal(A.validEmail(A.normalizeEmail(" USER@example.com ")),true);});
+test("session tokens are random and stored as digests",()=>{const a=A.token(),b=A.token();assert.notEqual(a,b);assert.match(a,/^[a-f0-9]{64}$/);assert.notEqual(A.digest(a),a);});
+test("anonymous session denied without database query",async()=>{let status;await A.requireSession({findOne(){throw Error("unexpected query")}})({get:()=>""},{status(n){status=n;return this},json(){}},()=>assert.fail());assert.equal(status,401);});
+test("member cannot access shared workspace",()=>{let status;A.requireOperator({auth:{role:"member"}},{status(n){status=n;return this},json(){}},()=>assert.fail());assert.equal(status,403);});
