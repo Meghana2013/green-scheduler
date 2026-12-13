@@ -1,4 +1,5 @@
 const express = require("express");
+const { validateWorkload } = require("../validation/workload.cjs");
 const Workload = require("../models/Workload.cjs");
 const { scheduleNewWorkload } = require("../engine/scheduler.cjs");
 
@@ -13,12 +14,14 @@ module.exports = function (io) {
   // Create workload + schedule it
   router.post("/", async (req, res) => {
     try {
+      const errors = validateWorkload(req.body);
+      if (errors.length) return res.status(400).json({ errors });
       const w = new Workload({
         name: req.body.name,
         type: req.body.type,
         cpu: req.body.cpu,
         memory: req.body.memory,
-        deadline: req.body.deadline,
+        deadline: req.body.deadline || undefined,
         submittedAt: new Date(),
       });
 
