@@ -1,46 +1,24 @@
-// backend/services/carbon.cjs
-const axios = require("axios");
-
-// Simple in-memory cache
-let cache = {};
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-
-async function fetchElectricityMaps(lat, lon) {
-  try {
-    const url = `https://api.electricitymap.org/v3/carbon-intensity/latest?lat=${lat}&lon=${lon}`;
-
-    const res = await axios.get(url, {
-      headers: {
-        "auth-token": process.env.ELECTRICITY_MAPS_API_KEY || ""
-      }
-    });
-
-    return res.data.carbonIntensity;
-  } catch (err) {
-    console.log("⚠ ElectricityMaps error, using fallback:", err.response?.data || err.message);
-    return null;
-  }
+const MAX_AGE=2*60*60*1000;
+function fresh(r,now=Date.now()){const t=Date.parse(r?.observedAt);return Number.isFinite(r?.intensity)&&r.intensity>=0&&r.estimated===false&&Number.isFinite(t)&&t<=now&&now-t<=MAX_AGE;}
+function createCarbonClient({fetcher=globalThis.fetch,clock=Date.now,token=process.env.ELECTRICITY_MAPS_API_KEY}={}){
+ const cache=new Map(),pending=new Map();let blockedUntil=0;
+ async function lookup(lat,lon){
+ if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)throw new Error("Invalid coordinates");
+ if(!token)throw new Error("Carbon API not configured");
+ const key=lat+","+lon,now=clock(),hit=cache.get(key);
+ if(hit&&now-hit.fetchedAt<300000&&fresh(hit,now))return hit;
+ if(pending.has(key))return pending.get(key);
+ if(now<blockedUntil)throw new Error("Carbon provider rate limited");
+ const task=(async()=>{const url=new URL("https://api.electricitymaps.com/v5/carbon-intensity/actuals/latest");url.search=new URLSearchParams({lat:String(lat),lon:String(lon),disableEstimations:"true",emissionFactorType:"lifecycle",flowTraced:"true"});
+ const res=await fetcher(url,{headers:{"auth-token":token},signal:AbortSignal.timeout(10000),redirect:"error"});
+ if(res.status===429){const raw=res.headers.get("retry-after");const seconds=Number(raw);blockedUntil=clock()+Math.max(60000,raw&&Number.isFinite(seconds)?seconds*1000:0,Date.parse(raw)-clock()||0);throw new Error("Carbon provider rate limited");}
+ if(!res.ok)throw new Error("Carbon provider unavailable");
+ const b=await res.json(),d=b.data;
+ const r={intensity:d?.value,observedAt:d?.datetime,estimated:d?.isEstimated,zone:b.zone,source:"Electricity Maps",fetchedAt:clock(),latitude:lat,longitude:lon};
+ if(!fresh(r,clock())||!r.zone||b.flowTraced!==true||b.emissionFactorType!=="lifecycle")throw new Error("Unusable carbon reading");
+ if(cache.size>=1000)cache.delete(cache.keys().next().value);cache.set(key,r);return r;
+ })();pending.set(key,task);try{return await task;}finally{pending.delete(key);}
+ }
+ return {lookup};
 }
-
-async function getCarbonIntensity(lat, lon) {
-  const key = `${lat},${lon}`;
-  const now = Date.now();
-
-  // Return cached value if still valid
-  if (cache[key] && now - cache[key].timestamp < CACHE_TTL) {
-    return cache[key].value;
-  }
-
-  // Call API
-  const carbon = await fetchElectricityMaps(lat, lon);
-
-  // Save to cache
-  cache[key] = {
-    value: carbon || 120, // fallback default
-    timestamp: now
-  };
-
-  return cache[key].value;
-}
-
-module.exports = { getCarbonIntensity };
+module.exports={createCarbonClient,fresh,MAX_AGE};
