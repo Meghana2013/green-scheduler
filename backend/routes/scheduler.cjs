@@ -8,7 +8,7 @@ module.exports = function (io, Cluster, Workload, scheduler) {
   router.post("/run", async (req, res) => {
     try {
       await require("../services/tenant.cjs").mutate(req,async()=>{});
-      const result = await scheduler.runSchedulerOnce(req.tenantId,session=>require('../services/tenant.cjs').lockOperator(req,session));
+      const result = await scheduler.runSchedulerOnce(req.tenantId,session=>require('../services/tenant.cjs').lockOperator(req,session),session=>require("../services/audit.cjs").committed(req,session,"workload.schedule"),()=>req.timedOut);
       return res.json(result ?? { ok: true });
     } catch (err) {
       console.error("scheduler:run", err);

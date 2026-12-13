@@ -164,6 +164,7 @@ const PORT = config.port;
 connectDatabase(mongoose).then(async () => {
   require("./services/audit.cjs").config();
   await Promise.all([require("./models/AuditEvent.cjs"),User,Session,AuthThrottle,Membership,Organization,require('./models/Subscription.cjs'),require('./models/Invitation.cjs'),Cluster,Workload,require("./models/Settings.cjs"),require("./models/CarbonReading.cjs")].map(m=>m.init()));
+  const auditIndexes=await require("./models/AuditEvent.cjs").collection.indexes();if(auditIndexes.some(i=>i.expireAfterSeconds!==undefined))throw Error("Unsafe audit TTL index");
   server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=5000;
   server.listen(PORT, () => {console.log("Server listening on port", PORT);});
 }).catch(() => { console.error("Database startup failed"); process.exit(1); });
