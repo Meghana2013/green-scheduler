@@ -1,70 +1,29 @@
-// backend/engine/scheduler.js
 const Cluster = require("../models/cluster.cjs");
 const Workload = require("../models/Workload.cjs");
-
-const { getCarbonIntensity } = require("../services/carbon.cjs");
-
-async function getCarbonIntensityForCluster(cluster) {
-  if (!cluster.latitude || !cluster.longitude) {
-    console.log("Cluster missing coordinates:", cluster.name);
-    return 100; // fallback
-  }
-
-  const carbon = await getCarbonIntensity(cluster.latitude, cluster.longitude);
-  return carbon || 100; // fallback if API fails
-}
-
-
-async function chooseBestCluster() {
-  const clusters = await Cluster.find().lean();
-
-  if (!clusters.length) return null;
-
-  let best = null;
-  let bestScore = Infinity;
-
-  for (const c of clusters) {
-    const carbon = await getCarbonIntensityForCluster(c);
-    const score = carbon / (c.workloads + 1); // simple load-balancing
-
-    if (score < bestScore) {
-      best = c;
-      bestScore = score;
-    }
-  }
-
-  return best;
-}
-
+const {rankClusters} = require("./placement.cjs");
 async function scheduleNewWorkload(io, workload) {
-  const bestCluster = await chooseBestCluster();
-
-  if (!bestCluster) {
-    workload.status = "pending";
-    await workload.save();
-    return { success: false, reason: "No clusters available" };
+  const claimed = await Workload.findOneAndUpdate({_id:workload._id,status:"pending"},{$set:{status:"scheduling"}},{new:true});
+  if (!claimed) return {success:false,reason:"Workload already claimed"};
+  let reserved = null;
+  try {
+    const candidates = rankClusters(claimed, await Cluster.find().lean());
+    for (const c of candidates) {
+      reserved = await Cluster.findOneAndUpdate({_id:c._id,status:"active",cpuAllocated:c.cpuAllocated,memoryAllocated:c.memoryAllocated,cpuCapacity:c.cpuCapacity,memoryCapacity:c.memoryCapacity,carbonIntensity:c.carbonIntensity},{$inc:{cpuAllocated:claimed.cpu,memoryAllocated:claimed.memory,workloads:1}},{new:true});
+      if (reserved) break;
+    }
+    if (!reserved) {
+      const expired = claimed.deadline && claimed.deadline.getTime() <= Date.now();
+      await Workload.updateOne({_id:claimed._id},{$set:{status:expired?"expired":"pending",schedulingReason:expired?"Deadline elapsed":"No eligible cluster with verified capacity and carbon data"}});
+      return {success:false,reason:expired?"Deadline elapsed":"No eligible cluster"};
+    }
+    await Workload.updateOne({_id:claimed._id},{$set:{status:"scheduled",cluster:reserved.name,assignedClusterId:String(reserved._id),carbonIntensity:reserved.carbonIntensity,carbonSavedGrams:null,scheduledAt:new Date(),schedulingReason:"Lowest carbon among eligible clusters"},$unset:{carbonSaved:1}});
+  } catch (err) {
+    if (reserved) await Cluster.updateOne({_id:reserved._id},{$inc:{cpuAllocated:-claimed.cpu,memoryAllocated:-claimed.memory,workloads:-1}});
+    await Workload.updateOne({_id:claimed._id,status:"scheduling"},{$set:{status:"pending",schedulingReason:"Scheduling error"}});
+    throw err;
   }
-
-  // Update workload
-  workload.cluster = bestCluster.name;
-  workload.status = "running";
-  workload.carbonSaved = (Math.random() * 3 + 1).toFixed(1) + " kg";
-  await workload.save();
-
-  // Update cluster workload count
-  await Cluster.updateOne(
-    { _id: bestCluster._id },
-    { $inc: { workloads: 1 } }
-  );
-
-  // Emit real-time updates
-  const allClusters = await Cluster.find().lean();
-  const allWorkloads = await Workload.find().sort({ submittedAt: -1 }).lean();
-
-  io.emit("clusters:update", allClusters);
-  io.emit("workloads:update", allWorkloads);
-
-  return { success: true, cluster: bestCluster };
+  io.emit("workload:update",await Workload.findById(claimed._id).lean());
+  io.emit("clusters:update",await Cluster.find().lean());
+  return {success:true,cluster:reserved};
 }
-
-module.exports = { scheduleNewWorkload };
+module.exports={scheduleNewWorkload};
