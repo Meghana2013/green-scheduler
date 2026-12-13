@@ -1,0 +1,3 @@
+# Orchestration integration
+
+Protected router mounted with no live client; mutation endpoints return 503 after authorization. Audit is read-only and includes dispatching reservations. Monitor is injectable and not started by server. Missing running Jobs retain allocations and require operator investigation; no automatic repair. Namespace manifest is unapplied; verify admission, RBAC, CNI, image UID compatibility and actual client API before activation. Two monitor tests passed on local copies using node --test; other tests and integration remain unverified. No production or live Kubernetes access. Shared secret is not tenant authentication. Frontend inventory displays stored execution duration and release timestamp.
