@@ -46,3 +46,44 @@ jobs:
         working-directory: backend
         run: npm audit --package-lock-only --json
         continue-on-error: true
+  remediation-preview:
+    if: github.ref == 'refs/heads/caspian-v2-development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_LOCAL_INTEGRATION: 'false'
+      ENABLE_K8S: 'false'
+      ENABLE_CARBON_REFRESH: 'false'
+      ENABLE_CARBON_AUTO: 'false'
+      VITE_API_BASE_URL: http://localhost:5000
+      npm_config_ignore_scripts: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate compatible lockfile candidates
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/remediation"
+          for project in backend frontend; do
+            (
+              cd "$project"
+              npm audit fix --package-lock-only --ignore-scripts --json > "$RUNNER_TEMP/remediation/$project-fix.json" || true
+              npm audit --package-lock-only --json > "$RUNNER_TEMP/remediation/$project-after.json" || true
+              node -e 'const a=require(process.argv[1]); if(!a.metadata?.vulnerabilities) process.exit(1); console.log(JSON.stringify(a.metadata.vulnerabilities))' "$RUNNER_TEMP/remediation/$project-after.json"
+              cp package-lock.json "$RUNNER_TEMP/remediation/$project-package-lock.json"
+              git diff --exit-code -- package.json
+              npm ci --ignore-scripts
+              npm test
+              if [ "$project" = frontend ]; then npm run build; fi
+            )
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatible-dependency-candidates
+          path: ${{ runner.temp }}/remediation/
+          retention-days: 7
