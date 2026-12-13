@@ -1,5 +1,6 @@
-function rankClusters(job, clusters) {
-  if (job.deadline && Date.parse(job.deadline) <= Date.now()) return [];
+function rankClusters(job, clusters, now = Date.now()) {
+  if (![job.cpu,job.memory].every(v=>Number.isFinite(v)&&v>0)) return [];
+  if (job.deadline && Date.parse(job.deadline) <= now) return [];
   return clusters.filter(c => c.status === "active" && (!job.targetCluster || String(c._id) === String(job.targetCluster)) &&
     [c.cpuCapacity,c.memoryCapacity,c.cpuAllocated,c.memoryAllocated,c.carbonIntensity].every(Number.isFinite) &&
     c.carbonIntensity >= 0 && c.cpuAllocated >= 0 && c.memoryAllocated >= 0 &&
