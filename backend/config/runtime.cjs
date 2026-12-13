@@ -17,7 +17,11 @@ function validate(env=process.env){
  // Driver parser validates multi-host MongoDB syntax without opening a connection.
  let client;try{client=new (require("mongoose").mongo.MongoClient)(uri);}catch{fail("MONGO_URL");}
  const opts=client.options;
- if(!opts.dbName||["admin","local","config"].includes(opts.dbName))fail("MONGO_URL");
+ // Driver options may omit TLS flags after translating them to Node TLS options.
+ const query=new URLSearchParams(uri.includes("?")?uri.slice(uri.indexOf("?")+1):"");
+ if(production){for(const [name,value] of query){const k=name.toLowerCase();if(["tlsallowinvalidcertificates","tlsallowinvalidhostnames","tlsinsecure","tlsdisablecertificaterevocationcheck","tlsdisableocspendpointcheck"].includes(k)&&value.toLowerCase()!=="false")fail("MONGO_URL");if(["tls","ssl"].includes(k)&&value.toLowerCase()!=="true")fail("MONGO_URL");}if(opts.rejectUnauthorized===false||opts.checkServerIdentity!==undefined)fail("MONGO_URL");}
+
+ if(!/^[^?]+\/[^/?]+(?:\?|$)/.test(uri.replace(/^mongodb(?:\+srv)?:\/\//,""))||!opts.dbName||["admin","local","config"].includes(opts.dbName))fail("MONGO_URL");
  if(production&&(!opts.credentials?.username||!opts.credentials?.password||opts.tls!==true||opts.tlsAllowInvalidCertificates||opts.tlsAllowInvalidHostnames||opts.tlsInsecure||opts.directConnection))fail("MONGO_URL");
  return Object.freeze({production,port:Number(port),origins:origins.join(","),proxies:Object.freeze(proxies)});
 }
