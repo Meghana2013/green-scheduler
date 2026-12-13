@@ -22,6 +22,8 @@ module.exports = function (io) {
         cpu: req.body.cpu,
         memory: req.body.memory,
         deadline: req.body.deadline || undefined,
+        targetCluster: req.body.cluster || undefined,
+        priority: req.body.type.toLowerCase() === 'critical' ? 10 : 1,
         submittedAt: new Date(),
       });
 
@@ -33,7 +35,7 @@ module.exports = function (io) {
         ok: true,
         scheduled: result.success,
         assignedCluster: result.cluster?.name || null,
-        workload: w.toObject()
+        workload: await Workload.findById(w._id).lean()
       });
 
     } catch (err) {
