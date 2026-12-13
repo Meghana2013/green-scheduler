@@ -1,7 +1,7 @@
 // If analytics is computed dynamically, you may not need a schema.
 // But I will add a minimal one for structure.
 
-import mongoose from "mongoose";
+const mongoose = require("mongoose");
 
 const analyticsSchema = new mongoose.Schema({
   date: String,
@@ -10,4 +10,4 @@ const analyticsSchema = new mongoose.Schema({
   energyCost: Number,
 });
 
-export default mongoose.model("Analytics", analyticsSchema);
+module.exports = mongoose.models.Analytics || mongoose.model("Analytics", analyticsSchema);
