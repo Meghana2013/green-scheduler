@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 
 const WorkloadSchema = new mongoose.Schema({
-  tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, index:true},
+  tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, required:true, index:true},
   id: String,
   name: String,
   type: String,

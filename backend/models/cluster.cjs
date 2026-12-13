@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 
 const ClusterSchema = new mongoose.Schema({
-  tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, index:true},
+  tenantId: {type: mongoose.Schema.Types.ObjectId, immutable:true, required:true, index:true},
   name: String,
   location: String,
   carbon: String,

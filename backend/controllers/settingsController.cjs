@@ -1,22 +1,3 @@
-const Settings = require("../models/Settings.cjs");
-
-exports.getSettings = async (req, res) => {
-  try {
-    const settings = await Settings.findOne() || await Settings.create({});
-    res.json(settings);
-  } catch (err) {
-    res.status(500).json({ error: "Failed to load settings" });
-  }
-};
-
-exports.updateSettings = async (req, res) => {
-  try {
-    const settings = await Settings.findOneAndUpdate({}, req.body, {
-      new: true,
-      upsert: true
-    });
-    res.json(settings);
-  } catch (err) {
-    res.status(500).json({ error: "Failed to update settings" });
-  }
-};
+const Settings=require("../models/Settings.cjs"),{scope}=require("../services/tenant.cjs");
+exports.getSettings=async(req,res)=>{try{res.json(await Settings.findOne(scope(req.tenantId))||{carbonMode:"auto",schedulerInterval:15});}catch{res.status(500).json({error:"Settings unavailable"});}};
+exports.updateSettings=async(req,res)=>{try{const b=req.body;if(!b||Object.keys(b).some(k=>!["carbonMode","schedulerInterval"].includes(k))||("carbonMode" in b&&!["auto","manual"].includes(b.carbonMode))||("schedulerInterval" in b&&(!Number.isInteger(b.schedulerInterval)||b.schedulerInterval<15||b.schedulerInterval>3600)))return res.status(400).json({error:"Invalid settings"});res.json(await Settings.findOneAndUpdate(scope(req.tenantId),{$set:{...b,updatedAt:new Date()}},{new:true,upsert:true,runValidators:true}));}catch{res.status(500).json({error:"Settings unavailable"});}};
