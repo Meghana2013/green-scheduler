@@ -75,6 +75,7 @@ if (scheduler && k8sClient) {
 // Analytics API (always available)
 const carbonRouter=require("./routes/carbon.cjs")(io);
 app.use("/api/carbon",carbonRouter);
+app.use("/api/intelligence",require("./routes/intelligence.cjs")());
 app.use("/api/analytics", require("./routes/analytics.cjs")(io));
 
 // Clusters API
