@@ -16,6 +16,8 @@ const WorkloadSchema = new mongoose.Schema({
   carbonIntensity: Number,
   carbonSavedGrams: { type: Number, default: null },
   scheduledAt: Date,
+  cancelledAt: Date,
+  allocationVersion: Number,
   status: { type: String, default: "pending" },
   carbonSaved: String,
   submittedAt: { type: Date, default: Date.now }
