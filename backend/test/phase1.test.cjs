@@ -18,3 +18,5 @@ test("invalid workload rejected", () => {
   assert.equal(validateWorkload(null).length, 1);
   assert.ok(validateWorkload({name:"",type:"unknown",cpu:-1,memory:"8",deadline:"invalid"}).length >= 5);
 });
+
+test("monitored connection registers before connect and preserves model options",async()=>{const order=[];class Client{constructor(url,options){assert.equal(options.maxPoolSize,20);}async connect(){order.push("connect");}async close(){order.push("close");}}const fake={mongo:{MongoClient:Client},connection:{config:{},setClient(){order.push("attach");}}};await connectDatabase(fake,{MONGO_URL:"mongodb://127.0.0.1/test",NODE_ENV:"production"},()=>order.push("monitor"));assert.deepEqual(order,["monitor","connect","attach"]);assert.equal(fake.connection.config.autoIndex,false);assert.equal(fake.connection.config.autoCreate,false);});

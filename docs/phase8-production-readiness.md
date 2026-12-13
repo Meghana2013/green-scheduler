@@ -96,3 +96,5 @@ Extend soak to 180s / 144 reads, RSS delta <128MiB. Four competing actual HTTP w
 102 unique tests and rehearsal passed. Two of four competing jobs scheduled, zero duplicate releases, 144 reads in 180.55s, RSS delta -21.68MiB, 131 records restored in 1409.28ms with zero snapshot loss and allocation reconciliation. Accept bounded criteria only.
 ## Remaining bounded resilience candidate
 Driver CMAP counters registered before connect, operator metrics sampled each soak batch. Dedicated CI MongoDB enables test commands only; failCommand holds find on named one-connection fixture, checkout must time out in 200–1200ms and recover. Actual logout commit held by failpoint, waitForFailPoint confirms entry before SIGTERM; require HTTP200, clean exit within 35s, deleted session and exactly one durable audit event. This tests graceful commit, not forced kill or all mutation routes. No production failpoints. CI pending.
+
+Workflow 49149271134 failed before integration: injected connect-only client contract regressed. Restore unmonitored injected connect path, retain explicit monitored path and add ordering/config regression test. No resilience criteria closed.
