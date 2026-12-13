@@ -37,6 +37,7 @@ module.exports = function (io) {
       const E=require("../services/entitlements.cjs"),m=require("mongoose"),S=require("../models/Subscription.cjs");
       const digest=require("node:crypto").createHash("sha256").update(JSON.stringify({...payload,submittedAt:undefined})).digest("hex");
       const w=await m.connection.transaction(async session=>{
+        await require("../services/tenant.cjs").lockOperator(req,session);
         if(key){
           await S.findOneAndUpdate({tenantId:req.tenantId},{$inc:{version:1}},{session});
           const prior=await Workload.findOne({tenantId:req.tenantId,idempotencyKey:key}).select("+requestDigest").session(session);

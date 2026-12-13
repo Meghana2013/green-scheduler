@@ -21,7 +21,7 @@ module.exports = function(io) {
   router.post("/", async (req, res) => {
     try {
       const errors=validateCluster(req.body); if(errors.length) return res.status(400).json({errors});
-      const c = await require("../services/entitlements.cjs").allocate(req.tenantId,"clusters",async session=>(await Cluster.create([{...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0}],{session}))[0]);
+      const c = await require("../services/entitlements.cjs").allocate(req.tenantId,"clusters",async session=>{await require("../services/tenant.cjs").lockOperator(req,session);return (await Cluster.create([{...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0}],{session}))[0]});
       io.emit("cluster:created", c);
       res.json(c);
     } catch (e) {
