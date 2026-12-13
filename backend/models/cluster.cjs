@@ -7,6 +7,11 @@ const ClusterSchema = new mongoose.Schema({
   workloads: Number,
   energy: String,
   status: String,
+  cpuCapacity: Number,
+  memoryCapacity: Number,
+  cpuAllocated: { type: Number, default: 0 },
+  memoryAllocated: { type: Number, default: 0 },
+  carbonIntensity: Number,
   latitude: Number,
   longitude: Number
 });
