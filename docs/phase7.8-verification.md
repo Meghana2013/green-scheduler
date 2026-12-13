@@ -4,3 +4,6 @@ Closure candidate: browser network-loss retry, A-B-A navigation with delayed onb
 
 ## Verified closure run 49137720615 (bb1d006)
 68 backend passes, 8 integration passes, 7 frontend passes (82 unique), zero failures. Browser retry reused key and created exactly one record; actual viewer route restrictions and cluster creation revocation race passed. Build 575 ms; health p95 1.60 ms (20 sequential); authenticated cluster reads p95 17.01 ms (12 requests, concurrency 4). Strict npm audits zero findings. A-B-A checklist assertion added in follow-up, pending CI; this tests visible checklist isolation, not every stale API consumer. Production blockers above remain.
+
+## Final verified run 49138192279 (96df950)
+CI success: 68 isolated backend passes, 8 integration passes, 7 frontend passes (82 unique), zero failures; browser retry, actual route authorization, login/switch/logout and delayed A-B-A checklist assertion passed. Build 571 ms; health p95 1.66 ms over 20 sequential requests; authenticated reads p95 14.33 ms over 12 requests at concurrency 4. Strict backend/frontend npm audits zero findings. Development closure only; remaining production blockers carry into Phase 8. The checklist assertion is not universal stale-response coverage.
