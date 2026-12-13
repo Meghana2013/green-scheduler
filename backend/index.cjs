@@ -24,7 +24,7 @@ app.use(runtime.transport(config));
 app.use(headers);
 app.use((req,res,next)=>allowedOrigin(req.get("origin"))?next():res.status(403).json({error:"Origin denied"}));
 app.use(cors({origin:(origin,cb)=>cb(null,allowedOrigin(origin))}));
-app.use("/api",require("./services/audit.cjs").middleware);
+app.use("/api",(req,res,next)=>{req.durableAudit=true;next();},require("./services/audit.cjs").middleware);
 app.use("/api",limiter());
 app.use(express.json({limit:"32kb"}));
 app.get("/api/health", (req, res) => {

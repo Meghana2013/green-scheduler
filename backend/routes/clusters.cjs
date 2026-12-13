@@ -21,7 +21,7 @@ module.exports = function(io) {
   router.post("/", async (req, res) => {
     try {
       const errors=validateCluster(req.body); if(errors.length) return res.status(400).json({errors});
-      const c = await require("../services/tenant.cjs").mutate(req,async session=>{await require("../services/entitlements.cjs").reserve(req.tenantId,"clusters",session);return (await Cluster.create([{...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0}],{session}))[0]});
+      const c = await require("../services/tenant.cjs").mutate(req,async session=>{await require("../services/entitlements.cjs").reserve(req.tenantId,"clusters",session);return (await Cluster.create([{...req.body,tenantId:req.tenantId,status:req.body.status||"active",workloads:0}],{session}))[0]},undefined,"cluster.create");
       io.emit("cluster:created", c);
       res.json(c);
     } catch (e) {
@@ -36,7 +36,7 @@ module.exports = function(io) {
       const filter={_id:req.params.id,tenantId:req.tenantId};
       if("cpuCapacity" in req.body) filter.cpuAllocated={$lte:req.body.cpuCapacity};
       if("memoryCapacity" in req.body) filter.memoryAllocated={$lte:req.body.memoryCapacity};
-      const c=await require("../services/tenant.cjs").mutate(req,session=>Cluster.findOneAndUpdate(filter,{$set:req.body},{new:true,runValidators:true,session}));
+      const c=await require("../services/tenant.cjs").mutate(req,session=>Cluster.findOneAndUpdate(filter,{$set:req.body},{new:true,runValidators:true,session}),undefined,"cluster.update");
       if(!c) return res.status(409).json({error:"Cluster missing or capacity below allocation"});
       io.emit("cluster:updated", c);
       res.json(c);

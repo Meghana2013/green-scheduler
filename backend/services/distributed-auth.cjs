@@ -11,15 +11,15 @@ function throttle(Model,{scope,limit,windowMs=60000,key,clock=Date.now,secret=pr
  }catch{return res.status(503).json({error:"Authentication unavailable"});}};
 }
 function issuer(User,Session,transaction){
- return async(u,upgraded)=>transaction(async session=>{
+ return async(u,upgraded,req)=>transaction(async session=>{
  const update={$inc:{authVersion:1},...(upgraded?{$set:{passwordHash:upgraded}}:{})};
  const current=await User.findOneAndUpdate({_id:u._id,passwordHash:u.passwordHash,disabled:false},update,{session,new:true});
  if(!current)return null;
- const token=A.token();await Session.create([{digest:A.digest(token),user:u._id,expiresAt:new Date(Date.now()+8*3600000)}],{session});return {token,role:current.role};
+ const token=A.token();await Session.create([{digest:A.digest(token),user:u._id,expiresAt:new Date(Date.now()+8*3600000)}],{session});if(req)await require("./audit.cjs").committed({...req,auditActor:String(u._id)},session,"auth.login");return {token,role:current.role};
  });
 }
 function revokeAll(User,Session,transaction){return async(req)=>transaction(async session=>{
  await require("./tenant.cjs").lockIdentity(req,session);
- await Session.deleteMany({user:req.auth.userId},{session});
+ await Session.deleteMany({user:req.auth.userId},{session});await require("./audit.cjs").committed(req,session,"auth.logout-all");
  });}
 module.exports={throttle,issuer,revokeAll};
