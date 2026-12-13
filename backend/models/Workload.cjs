@@ -4,8 +4,13 @@ const WorkloadSchema = new mongoose.Schema({
   id: String,
   name: String,
   type: String,
+  cpu: { type: Number, min: 0 },
+  memory: { type: Number, min: 0 },
+  deadline: Date,
+  priority: { type: Number, default: 1 },
+  clusterScore: Number,
   cluster: String,
-  status: String,
+  status: { type: String, default: "pending" },
   carbonSaved: String,
   submittedAt: { type: Date, default: Date.now }
 });
