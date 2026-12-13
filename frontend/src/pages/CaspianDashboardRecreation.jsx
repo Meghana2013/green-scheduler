@@ -56,19 +56,8 @@ const orange = "#FB923C";
 const tealGreen = "#059669";
 
 /* ----------------- Safe fallback data ----------------- */
-const clustersListFallback = [
-  { _id: "kerala", name: "Kerala Hydro Center", location: "Kerala, India", carbon: "38 gCO2/kWh", workloads: 12, energy: "Hydro (95%)", status: "active", carbonIntensity: 38 },
-  { _id: "rajasthan", name: "Rajasthan Solar Farm", location: "Rajasthan, India", carbon: "45 gCO2/kWh", workloads: 15, energy: "Solar (85%)", status: "active", carbonIntensity: 45 },
-  { _id: "tamil", name: "Tamil Nadu Wind Park", location: "Tamil Nadu, India", carbon: "52 gCO2/kWh", workloads: 8, energy: "Wind (78%)", status: "active", carbonIntensity: 52 },
-  { _id: "karnataka", name: "Karnataka Hybrid", location: "Karnataka, India", carbon: "68 gCO2/kWh", workloads: 6, energy: "Hybrid (65%)", status: "idle", carbonIntensity: 68 },
-  { _id: "jharkhand", name: "Jharkhand Coal Grid", location: "Jharkhand, India", carbon: "125 gCO2/kWh", workloads: 3, energy: "Coal (92%)", status: "idle", carbonIntensity: 125 },
-];
-
-const workloadsFallback = [
-  { _id: "wl-001", name: "ML Training - Image Recognition", type: "flexible", clusterName: "Rajasthan Solar Farm", status: "running", carbonSaved: "2.4 kg" },
-  { _id: "wl-002", name: "API Gateway - Production", type: "critical", clusterName: "Tamil Nadu Wind Park", status: "running", carbonSaved: "1.2 kg" },
-  { _id: "wl-003", name: "Data Analytics Pipeline", type: "flexible", clusterName: "Kerala Hydro Center", status: "delayed", carbonSaved: "3.1 kg" },
-];
+const clustersListFallback = [];
+const workloadsFallback = [];
 
 /* ---------------- Small UI helpers ---------------- */
 const NavLink = ({ active, onClick, children }) => (
@@ -201,6 +190,7 @@ export default function CaspianDashboardRecreation() {
 
         // clusters
         const clustersRes = await fetch(`${BASE_URL}/api/clusters`);
+        if (!clustersRes.ok) throw new Error("Cluster data unavailable");
         if (clustersRes.ok) {
           const clustersJson = await clustersRes.json();
           if (mounted && Array.isArray(clustersJson)) {
@@ -211,6 +201,7 @@ export default function CaspianDashboardRecreation() {
 
         // workloads
         const workloadsRes = await fetch(`${BASE_URL}/api/workloads`);
+        if (!workloadsRes.ok) throw new Error("Workload data unavailable");
         if (workloadsRes.ok) {
           const workloadsJson = await workloadsRes.json();
           if (mounted && Array.isArray(workloadsJson)) {
@@ -279,6 +270,7 @@ export default function CaspianDashboardRecreation() {
       });
     };
 
+    socket.on("workload:new", upsertWorkload);
     socket.on("workload:scheduled", upsertWorkload);
     socket.on("workload:update", upsertWorkload);
 
@@ -297,15 +289,7 @@ export default function CaspianDashboardRecreation() {
     return () => socket.disconnect();
   }, []);
 
-  /* small legacy socket listeners */
-  useEffect(() => {
-    const socket = socketClient(BASE_URL);
-    socket.on("workload:new", (job) => setWorkloads(prev => [job, ...prev]));
-    socket.on("workload:update", (update) => {
-      setWorkloads(prev => prev.map(w => (String(w._id) === String(update.id) ? { ...w, status: update.status, clusterName: update.cluster } : w)));
-    });
-    return () => socket.disconnect();
-  }, []);
+
 
   /* ---------- Derived UI data & analytics stashing ----------
      - analyticsForUI *will not* be updated automatically often.
@@ -321,77 +305,8 @@ export default function CaspianDashboardRecreation() {
 
   // Build a safe analytics object (synthesise from clusters/workloads if missing)
   function buildSafeAnalytics(raw = null) {
-    const a = raw || {};
-    // weeklyCarbon fallback - build 7-day sample using clusters average carbon
-    const weeklyCarbon = (a.weeklyCarbon && a.weeklyCarbon.length) ? a.weeklyCarbon : (() => {
-      const avgCI = Math.round((clustersForUI.reduce((s, c) => s + (c.carbonIntensity || 50), 0) / Math.max(1, clustersForUI.length)));
-      return [
-        { day: "Mon", carbon: avgCI + 2, renew: Math.max(5, 100 - avgCI) },
-        { day: "Tue", carbon: avgCI + 5, renew: Math.max(5, 100 - avgCI - 2) },
-        { day: "Wed", carbon: avgCI - 3, renew: Math.max(5, 100 - avgCI + 4) },
-        { day: "Thu", carbon: avgCI, renew: Math.max(5, 100 - avgCI) },
-        { day: "Fri", carbon: avgCI + 1, renew: Math.max(5, 100 - avgCI - 1) },
-        { day: "Sat", carbon: avgCI - 6, renew: Math.max(5, 100 - avgCI + 10) },
-        { day: "Sun", carbon: avgCI, renew: Math.max(5, 100 - avgCI) },
-      ];
-    })();
-
-    // hourly24 fallback
-    const hourly24 = (a.hourly24 && a.hourly24.length) ? a.hourly24 : Array.from({ length: 24 }).map((_, i) => ({ time: `${i}:00`, actual: weeklyCarbon[0].carbon, forecast: weeklyCarbon[0].renew }));
-
-    // monthlyTrend fallback
-    const monthlyTrend = (a.monthlyTrend && a.monthlyTrend.length) ? a.monthlyTrend : [
-      { week: "W1", saved: 12 },
-      { week: "W2", saved: 18 },
-      { week: "W3", saved: 14 },
-      { week: "W4", saved: 21 },
-    ];
-
-    // workloadPie fallback using workload types
-    let pie = (a.workloadPie && a.workloadPie.length) ? a.workloadPie : (() => {
-      const flex = workloadsForUI.filter(w => (w.type || "flexible") === "flexible").length;
-      const crit = workloadsForUI.length - flex;
-      return [{ name: "Flexible", value: flex || 1 }, { name: "Critical", value: crit || 0 }];
-    })();
-
-    // radar fallback: transform clusters into sample metrics
-    const radar = (a.radar && a.radar.length) ? a.radar : (() => {
-      // create metrics per cluster with few example metrics
-      return clustersForUI.slice(0, 3).map((c, idx) => ({"metric": c.name, "Kerala": Math.min(100, (c.carbonIntensity ? Math.max(0, 100 - c.carbonIntensity) : 60)), "Rajasthan": Math.min(100, (c.carbonIntensity ? Math.max(0, 100 - c.carbonIntensity) : 50))}));
-    })();
-
-    // clusterComparison fallback
-    const clusterComparison = (a.clusterComparison && a.clusterComparison.length) ? a.clusterComparison : clustersForUI.map(c => ({ name: c.name, carbon: c.carbonIntensity || (Math.random() * 100), renew: (c.carbonIntensity ? Math.max(0, 100 - c.carbonIntensity) : 40), qos: Math.round(Math.random() * 100) }));
-
-    // comparisonBars fallback
-    const comparisonBars = (a.comparisonBars && a.comparisonBars.length) ? a.comparisonBars : [
-      { month: "Jan", traditional: 50, caspian: 30, saved: 20 },
-      { month: "Feb", traditional: 60, caspian: 35, saved: 25 },
-      { month: "Mar", traditional: 55, caspian: 30, saved: 25 },
-    ];
-
-    // cumulativeSavings fallback
-    const cumulativeSavings = (a.cumulativeSavings && a.cumulativeSavings.length) ? a.cumulativeSavings : [
-      { month: "Jan", saved: 12 },
-      { month: "Feb", saved: 30 },
-      { month: "Mar", saved: 50 },
-    ];
-
-    const renewablePercent = a.renewablePercent ?? Math.round((clustersForUI.reduce((s, c) => s + (c.energy && c.energy.toLowerCase().includes("solar") ? 80 : c.energy && c.energy.toLowerCase().includes("hydro") ? 70 : 20, 0), 0) / Math.max(1, clustersForUI.length)));
-    return {
-      weeklyCarbon,
-      hourly24,
-      monthlyTrend,
-      renewablePercent,
-      qosScore: a.qosScore ?? 88,
-      thisWeek: a.thisWeek ?? "10 kg",
-      weekDelta: a.weekDelta ?? "-3%",
-      workloadPie: pie,
-      radar,
-      clusterComparison,
-      comparisonBars,
-      cumulativeSavings,
-    };
+    const a=raw||{};
+    return {...a, weeklyCarbon:a.weeklyCarbon||[],hourly24:a.hourly24||[],monthlyTrend:a.monthlyTrend||[],workloadPie:Object.entries(a.statusCounts||{}).map(([name,value])=>({name,value})),radar:[],clusterComparison:[],comparisonBars:[],cumulativeSavings:[]};
   }
 
   // analyticsForUI will be STATIC unless user presses manual refresh (so charts stay still)
@@ -438,7 +353,7 @@ export default function CaspianDashboardRecreation() {
   }
 
   /* ----------- Small formatted labels used across UI ----------- */
-  const thisWeekLabel = formatMassToKg(analyticsForUI.thisWeek) || "—";
+  const thisWeekLabel = Number.isFinite(analyticsForUI.carbonSavedGrams) ? `${analyticsForUI.carbonSavedGrams/1000} kg` : "—";
   const renewableLabel = (analyticsForUI.renewablePercent !== undefined && analyticsForUI.renewablePercent !== null) ? `${analyticsForUI.renewablePercent}%` : "—";
   const qosLabel = analyticsForUI.qosScore !== undefined && analyticsForUI.qosScore !== null ? `${analyticsForUI.qosScore}%` : "—";
   const workloadCountLabel = Array.isArray(workloadsForUI) ? workloadsForUI.length : 0;
@@ -459,13 +374,10 @@ export default function CaspianDashboardRecreation() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(settings),
         });
-        if (!res.ok) {
-          // fallback: simulate saved
-          console.warn("Settings save returned non-ok, simulating success");
-        }
+        if (!res.ok) throw new Error("Settings save failed");
       } catch (e) {
         // offline or no API — simulate saved
-        console.warn("Settings save failed (offline) — simulating success", e);
+        alert(e.message); return;
       }
 
       setSettingsSaved(true);
@@ -501,24 +413,27 @@ export default function CaspianDashboardRecreation() {
 
   /* ---------- fetch logs helper ---------- */
   async function fetchLogs(id) {
-  setCurrentLogId(id);
-  setCurrentLogs("Loading...");
-  setShowLogsModal(true);
-
-  const mockLogs = [
-    `Workload ID: ${id}`,
-    `Cluster evaluated: Karnataka Hybrid Grid`,
-    `Workload Type: Flexible`,
-    `Scheduling Status: Success ✔`,
-    `Carbon Saved: 1.9 kg`,
-    `QoS Score: 92%`,
-    `Scheduled At: ${new Date().toLocaleString()}`,
-  ];
-
-  setTimeout(() => {
-    setCurrentLogs(mockLogs.join("\n"));
-  }, 600);
-}
+    setCurrentLogId(id);setShowLogsModal(true);
+    setCurrentLogs("Execution logs unavailable until Kubernetes integration.");
+  }
+  async function cancelJob(id) {
+    try {
+      const r=await fetch(`${BASE_URL}/api/workloads/${encodeURIComponent(id)}/cancel`,{method:"POST"});
+      const job=await r.json();if(!r.ok)throw new Error(job.error||"Cancellation failed");
+      const update=prev=>prev.map(w=>w._id===job._id?job:w);
+      setWorkloads(update);setLiveWorkloads(update);await manualRefreshAnalytics();
+    }catch(e){alert(e.message);}
+  }
+  async function createCluster(event) {
+    event.preventDefault();
+    const form=event.currentTarget;const data=Object.fromEntries(new FormData(form));
+    for(const k of ["cpuCapacity","memoryCapacity","carbonIntensity"])data[k]=Number(data[k]);
+    try {
+      const r=await fetch(`${BASE_URL}/api/clusters`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+      const c=await r.json();if(!r.ok)throw new Error(c.errors?.join(", ")||"Cluster creation failed");
+      setLiveClusters(prev=>[...prev,c]);setClustersList(prev=>[...prev,c]);form.reset();
+    }catch(e){alert(e.message);}
+  }
 
   /* ---------------- Top Navigation ---------------- */
   const TopNav = () => {
@@ -573,7 +488,7 @@ export default function CaspianDashboardRecreation() {
             <div className="flex justify-center gap-6 mt-8 flex-wrap">
               <div className="bg-white px-8 py-6 rounded-2xl shadow border border-gray-200 flex flex-col items-center">
                 <TrendingDown className="text-green-600 w-8 h-8" />
-                <p className="font-bold text-lg mt-2">~33%</p>
+                <p className="font-bold text-lg mt-2">Unverified</p>
                 <p className="text-sm text-gray-500">Carbon Reduction</p>
               </div>
 
@@ -597,7 +512,7 @@ export default function CaspianDashboardRecreation() {
         <div className="w-full max-w-6xl px-6 mt-12">
           <h2 className="text-3xl font-bold text-center text-gray-800">The Challenge</h2>
           <p className="text-center text-gray-500 mt-3 max-w-3xl mx-auto">
-            While Caspian reduces emissions significantly, several limitations prevent it from reaching its full potential in modern heterogeneous cloud environments.
+            While Caspian aims to reduce emissions, several limitations prevent it from reaching its full potential in modern heterogeneous cloud environments.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
@@ -605,7 +520,7 @@ export default function CaspianDashboardRecreation() {
               <div className="p-3 rounded-lg bg-orange-50 text-orange-500"><AlertTriangle className="w-6 h-6" /></div>
               <div>
                 <div className="font-semibold">QoS Trade-offs</div>
-                <div className="text-sm text-gray-500 mt-1">Missed deadlines and reliability issues while reducing emissions by ~33%</div>
+                <div className="text-sm text-gray-500 mt-1">Missed deadlines and reliability issues during carbon-aware scheduling</div>
               </div>
             </div>
 
@@ -649,7 +564,7 @@ export default function CaspianDashboardRecreation() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-2xl p-6 shadow-sm flex justify-between items-center border border-green-600/40">
             <div>
-              <div className="text-sm text-gray-500">This Week</div>
+              <div className="text-sm text-gray-500">Recorded carbon savings</div>
               <div className="text-4xl font-bold">{thisWeekLabel}</div>
               <div className="flex items-center gap-2 text-green-600 text-sm mt-2"><TrendingDown className="w-4 h-4" /> {weekDelta.raw ?? weekDelta.value ?? "—"}</div>
             </div>
@@ -660,7 +575,7 @@ export default function CaspianDashboardRecreation() {
             <div>
               <div className="text-sm text-gray-500">Workloads</div>
               <div className="text-4xl font-bold">{workloadCountLabel}</div>
-              <div className="text-sm text-gray-500 mt-2">Completed this week</div>
+              <div className="text-sm text-gray-500 mt-2">Total recorded workloads</div>
             </div>
             <div className="w-12 h-12 rounded-lg bg-blue-500 flex items-center justify-center"><Activity className="w-6 h-6 text-white" /></div>
           </div>
@@ -669,7 +584,7 @@ export default function CaspianDashboardRecreation() {
             <div>
               <div className="text-sm text-gray-500">Renewable</div>
               <div className="text-4xl font-bold">{renewableLabel}</div>
-              <div className="flex items-center gap-2 text-green-600 text-sm mt-2"><TrendingUp className="w-4 h-4" /> 12% this month</div>
+              <div className="flex items-center gap-2 text-green-600 text-sm mt-2"><TrendingUp className="w-4 h-4" /> Measurement unavailable</div>
             </div>
             <div className="w-12 h-12 rounded-lg bg-emerald-600 flex items-center justify-center"><TrendingUp className="w-6 h-6 text-white" /></div>
           </div>
@@ -696,7 +611,7 @@ export default function CaspianDashboardRecreation() {
           </div>
           <div className="bg-white p-6 rounded-2xl shadow flex flex-col border border-green-600/40">
             <p className="text-gray-500">Pods Running</p>
-            <h3 className="text-2xl font-bold">{metrics.podsRunning || "0"}</h3>
+            <h3 className="text-2xl font-bold">{metrics.podsRunning ?? "—"}</h3>
           </div>
         </div>
 
@@ -762,7 +677,8 @@ export default function CaspianDashboardRecreation() {
                       <td>{w.clusterName || w.cluster || "-"}</td>
                       <td><StatusBadge status={w.status || "pending"} /></td>
                       <td className="py-4 flex flex-col gap-2">
-                        {w.carbonSaved || "0.0 kg"}
+                        {Number.isFinite(w.carbonSavedGrams) ? `${w.carbonSavedGrams / 1000} kg` : "Unavailable"}
+                        {["pending","scheduled"].includes(w.status) && <button className="text-red-600 underline" onClick={()=>cancelJob(w._id)}>Cancel</button>}
                         <button className="text-blue-600 underline text-xs" onClick={() => fetchLogs(w._id || w.id)}>View Logs</button>
                       </td>
                     </tr>
@@ -774,6 +690,7 @@ export default function CaspianDashboardRecreation() {
 
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-green-600/40">
             <h2 className="text-xl font-bold mb-4">Cluster Status</h2>
+<form onSubmit={createCluster} className="grid gap-2 mb-4">{["name","location","cpuCapacity","memoryCapacity","carbonIntensity"].map(k=><label key={k}>{k}<input className="border rounded p-2 w-full" name={k} required type={["name","location"].includes(k)?"text":"number"} min={k==="carbonIntensity"?0:0.01} step="any"/></label>)}<button className="bg-green-600 text-white rounded p-2">Add cluster</button></form>
             <div className="space-y-3">
               {clustersForUI?.map(c => (
                 <button key={c._id || c.id} onClick={() => { setModalCluster(c); setShowClusterModal(true); }} className="w-full p-4 rounded-lg border flex justify-between items-center" style={{ backgroundColor: c.status === "active" ? "#ECFDF5" : "#F3F4F6", borderColor: "#E7F5EF" }}>
@@ -986,7 +903,7 @@ return (
             {/* Recommended Clusters */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-green-600/40">
               <h2 className="text-lg font-bold mb-2">Recommended Clusters</h2>
-              <p className="text-sm text-gray-500 mb-4">Based on live carbon intensity</p>
+              <p className="text-sm text-gray-500 mb-4">Based on configured carbon intensity</p>
 
               <div className="space-y-3">
                 {clustersForUI?.slice(0, 3)
@@ -1017,7 +934,7 @@ return (
               </div>
             </div>
 
-            {/* NEW — Today's Stats */}
+            {/* NEW — Workload summary */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-green-600/40">
               <h2 className="text-lg font-bold mb-2">Today's Stats</h2>
               <div className="space-y-1 text-sm">
@@ -1027,11 +944,11 @@ return (
                 </div>
                 <div className="flex justify-between">
                   <span>Avg Carbon Saved</span>
-                  <span className="text-green-600 font-semibold">1.9 kg</span>
+                  <span className="text-green-600 font-semibold">Unavailable</span>
                 </div>
                 <div className="flex justify-between">
                   <span>On-time Completion</span>
-                  <span className="font-semibold">92%</span>
+                  <span className="font-semibold">Unavailable</span>
                 </div>
               </div>
             </div>
@@ -1519,6 +1436,7 @@ const AnalyticsPage = () => {
 return (
   <div className="min-h-screen flex flex-col" style={{ backgroundColor: softGray }}>
     <TopNav />
+    {fetchError && <p role="alert" className="p-3 bg-red-100">{fetchError}</p>}
 
     <div className="flex-1">
       {tab === "home" && <HomePage />}
