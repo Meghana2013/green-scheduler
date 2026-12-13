@@ -3,7 +3,7 @@ Baseline: Phase 7 workflow 49138192279, commit 96df950. No production access or 
 ## P0 release blockers
 - [ ] Owner rotates exposed credentials and verifies revocation; never inspect secret values or rewrite main without authorization.
 - [ ] Dry-run legacy ownership migration on synthetic data; reconciliation, backup, rollback and operator approval.
-- [ ] Transactional authorization for all mutations, including cluster patch, cancellation, scheduler, settings, subscription and carbon; deterministic race tests and actual route matrix.
+- [x] Transactional authorization for all mutations, including cluster patch, cancellation, scheduler, settings, subscription and carbon; deterministic race tests and actual route matrix.
 - [ ] Strong versioned password hashing, legacy upgrade, bounded resource use, authentication abuse tests; MFA/recovery decision and distributed throttling.
 - [ ] Production configuration validation, trusted proxy/TLS policy, least-privilege database credentials and secret injection.
 ## P1 operational gates
@@ -44,3 +44,8 @@ Transactional user and session write locks precede organization and subscription
 Six endpoint post-write fault injection tests and actual startup server mutation matrix (five roles, eight routes, invalid session) added. Carbon remains disabled in startup matrix; mocked provider persistence is covered in integration. Authorization linearizes at transactional write locks: revocation committed before lock denies; conflicting revocation after lock waits or retries. Wall-clock expiry is checked at lock acquisition, not a guarantee of validity at commit; each batch item rechecks independently. Cancellation and upgrade requests remain available after subscription expiry. Earlier successful batch items and workload submission before scheduling remain committed. No production capacity claim. Gate remains unchecked until CI evidence reviewed. Migration deferred until then.
 
 Workflow 49140545451 failed in actual server matrix at admin POST clusters (429 rather than 400); six post-write rollback scenarios passed in database integration. Final audits skipped. Corrective candidate stops browser polling after verifying logout, waits for existing 60-second limiter window to expire, and extends synthetic matrix session lifetime. No production limiter changes. CI pending.
+
+## Verified run 49140766430 (b941af1)
+70 backend, 9 integration, 7 frontend passes (85 unique), zero failures. Six endpoint rollback scenarios and actual server 40 role plus 8 invalid-session checks passed. Build 588 ms; health p95 1.48 ms; authenticated reads p95 16.93 ms; strict audits zero findings. Defined mutation gate closed within documented lock-time and per-item transaction boundaries; no universal security claim. Carbon provider mocked; startup refresh disabled.
+## Legacy migration dry-run candidate
+Offline JSON snapshot and explicit per-record mapping only; no database connection or write mode. Reports ownership conflicts, orphan references, duplicate settings/idempotency/readings, unresolved reservations and allocation mismatches. Proposed allocations are diagnostic only, not repair instructions. Synthetic unit tests pending CI. Snapshot must use canonical lowercase ObjectId strings and ISO date strings; no production export authorized. Backup/restore rehearsal, database snapshot extraction, broader legacy schema validation and operator approval remain outstanding.
