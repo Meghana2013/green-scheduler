@@ -59,6 +59,10 @@ jobs:
           npm audit --prefix /tmp/caspian-browser --audit-level=low --package-lock-only || exit 1
           /tmp/caspian-browser/node_modules/.bin/playwright install --with-deps chromium
           NODE_PATH=/tmp/caspian-browser/node_modules node backend/scripts/system-browser.cjs
+      - name: Isolated staging configuration rollback
+        env:
+          CASPIAN_STAGING_REHEARSAL: 'true'
+        run: node backend/scripts/staging-rehearsal.cjs
       - name: Isolated resilience rehearsal
         env:
           CASPIAN_ISOLATED_RESILIENCE: 'true'
