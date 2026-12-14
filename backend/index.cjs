@@ -40,9 +40,9 @@ app.get("/api/health", (req, res) => {
 
 const User=require("./models/User.cjs"),Session=require("./models/Session.cjs");
 const auth=require("./services/auth.cjs");
-app.use("/api/auth/verification",require("./routes/verification.cjs")(User,Session));
 const AuthThrottle=require("./models/AuthThrottle.cjs"),D=require("./services/distributed-auth.cjs");
 const transaction=fn=>mongoose.connection.transaction(fn);
+app.use("/api/auth/verification",require("./routes/verification.cjs")(User,Session,null,{throttle:D.throttle(AuthThrottle,{scope:"verification-user",limit:5,key:req=>req.auth.userId})}));
 app.use("/api/auth",require("./routes/auth.cjs")(User,Session,{
  throttle:D.throttle(AuthThrottle,{scope:"auth-ip",limit:8,key:req=>req.ip}),
  account:D.throttle(AuthThrottle,{scope:"auth-account",limit:5,key:req=>auth.normalizeEmail(req.body?.email)}),
