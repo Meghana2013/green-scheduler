@@ -20,7 +20,14 @@ const api={createNamespacedJob:({namespace,body})=>json(["-n",namespace,"create"
  const o=createOrchestrator({api:driver,namespace:ns,owner:"ci",tenantId,clusterId:String(c._id),image,enabled:true}),l=createLifecycle({connection:m.connection,Workload:W,Cluster:C,orchestrator:o});
  await assert.rejects(batch.listNamespacedJob({namespace:foreign}));await assert.rejects(batch.listNamespacedJob({namespace:ns})); // role deliberately excludes list
  const unsafe={apiVersion:"batch/v1",kind:"Job",metadata:{name:"unsafe"},spec:{template:{spec:{restartPolicy:"Never",containers:[{name:"bad",image,securityContext:{privileged:true}}]}}}};
- assert.throws(()=>k(["-n",ns,"create","-f","-"],unsafe),e=>e.code===403&&/PodSecurity/.test(e.message));
+ const unsafePod={apiVersion:"v1",kind:"Pod",metadata:{name:"unsafe-direct"},spec:unsafe.spec.template.spec};
+ assert.throws(()=>k(["-n",ns,"create","-f","-"],unsafePod,false),e=>e.code===403&&/PodSecurity/.test(e.message));
+ k(["-n",ns,"create","-f","-"],unsafe);
+ const deadline=Date.now()+60000;let denied=false;
+ while(Date.now()<deadline){const events=json(["-n",ns,"get","events","--field-selector","involvedObject.name=unsafe","-o","json"],undefined,false);if(events.items.some(e=>e.reason==="FailedCreate"&&/PodSecurity/.test(e.message))){denied=true;break;}await new Promise(r=>setTimeout(r,500));}
+ assert.ok(denied,"unsafe Job controller must report PodSecurity denial");
+ assert.equal(json(["-n",ns,"get","pods","-l","job-name=unsafe","-o","json"],undefined,false).items.length,0);
+ k(["-n",ns,"delete","job","unsafe","--wait=true"],undefined,false);
  await assert.rejects(l.dispatch(job._id),/lost response/);assert.equal(await l.dispatch(job._id),null);let current=await W.findById(job._id);assert.equal(current.status,"dispatching");await l.recover(current);current=await W.findById(job._id);assert.equal(current.status,"running");const obj=await o.inspect(current);
  k(["-n",ns,"wait","--for=condition=complete","job/"+obj.metadata.name,"--timeout=120s"],undefined,false);
  const pods=json(["-n",ns,"get","pods","-l","job-name="+obj.metadata.name,"-o","json"],undefined,false);assert.equal(pods.items.length,1);assert.equal(pods.items[0].status.containerStatuses[0].state.terminated.exitCode,0);
