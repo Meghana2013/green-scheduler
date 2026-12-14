@@ -63,6 +63,15 @@ jobs:
         env:
           CASPIAN_ISOLATED_RESILIENCE: 'true'
         run: node backend/scripts/resilience.cjs
+      - name: Independent backup recovery
+        env:
+          CASPIAN_ISOLATED_RESILIENCE: 'true'
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f caspian-restore-mongo' EXIT
+          docker run -d --name caspian-restore-mongo -p 127.0.0.1:27019:27017 mongo:8.0
+          for i in $(seq 1 60); do docker exec caspian-restore-mongo mongosh --quiet --eval 'db.adminCommand({ping:1})' && break; sleep 2; done
+          node backend/scripts/independent-restore.cjs
       - name: Disposable Kubernetes verification
         env:
           CASPIAN_K8S_CI: 'true'

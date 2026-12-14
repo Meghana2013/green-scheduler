@@ -28,7 +28,7 @@ let poolMonitor;
 const ops=require("./services/operations.cjs").createOperations({connected:()=>mongoose.connection.readyState===1});
 app.get("/api/live",(req,res)=>res.json({ok:true}));
 app.get("/api/ready",(req,res)=>res.status(ops.ready()?200:503).json({ok:ops.ready()}));
-app.get("/api/operations/metrics",(req,res)=>{const {timingSafeEqual}=require("node:crypto"),key=process.env.OPERATIONS_TOKEN||"",supplied=req.get("authorization")||"",expected="Bearer "+key;if(key.length<32||Buffer.byteLength(supplied)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return res.status(403).json({error:"Permission denied"});res.json({...ops.snapshot(),memory:process.memoryUsage(),pool:poolMonitor?.snapshot()});});
+app.get("/api/operations/metrics",(req,res)=>{const {timingSafeEqual}=require("node:crypto"),key=process.env.OPERATIONS_TOKEN||"",supplied=req.get("authorization")||"",expected="Bearer "+key;if(key.length<32||Buffer.byteLength(supplied)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return res.status(403).json({error:"Permission denied"});res.json({...ops.snapshot(),auditFailures:require('./services/audit.cjs').failureCount(),memory:process.memoryUsage(),pool:poolMonitor?.snapshot()});});
 app.use("/api",(req,res,next)=>req.path==="/health"?next():ops.middleware(req,res,next));
 app.use("/api",(req,res,next)=>{req.durableAudit=true;next();},require("./services/audit.cjs").middleware);
 app.use("/api",limiter());
