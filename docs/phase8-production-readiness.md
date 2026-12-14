@@ -131,3 +131,8 @@ Internal normalized payment contract verifies raw HMAC, five-minute timestamp wi
 113 unique tests, zero failures/vulnerabilities; commercial normalized mock contracts passed. Vendor-specific signatures, durable receipts/outbox, reconciliation and provider activation remain open. All previous owner and infrastructure blockers retained.
 ## Staging candidate
 Browser journey and running API regression expanded with foreign workspace denial and cross-tenant cancellation denial; p95 loopback health <500ms and authenticated reads <1000ms. Disposable release copy with dependency symlink and synthetic replica-set database starts, rejects unsafe payment activation configuration, restarts last known good configuration within 30s and preserves membership/session access. This is configuration rollback of the same code, not a previous-version binary/schema rollback or real production TLS deployment. Production-style config parser tests retained; actual TLS, proxy, least privilege, staging hosting and release cutover require owner approval. CI pending.
+
+## Verified run 49212772127
+113 unique tests, zero failures/vulnerabilities; health p95 3.63ms, authenticated reads p95 16.73ms, configuration recovery 430.11ms, foreign workspace and cancellation denied, independent restore 100 records zero loss. Only isolated staging criteria accepted. Previous-version/schema rollback and real staging remain open.
+## Final evidence candidate
+See release-readiness.md for consolidated architecture, source spot-checks, evidence, local installation, future runbooks and owner blocker register. Production decision NO-GO; no owner approval. Documentation CI pending.
