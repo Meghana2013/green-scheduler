@@ -9,7 +9,7 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/caspian-v2-development'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       RUN_LOCAL_INTEGRATION: 'false'
       ENABLE_K8S: 'false'
@@ -63,6 +63,25 @@ jobs:
         env:
           CASPIAN_ISOLATED_RESILIENCE: 'true'
         run: node backend/scripts/resilience.cjs
+      - name: Disposable Kubernetes verification
+        env:
+          CASPIAN_K8S_CI: 'true'
+        run: |
+          set -euo pipefail
+          export KUBECONFIG="$RUNNER_TEMP/caspian-kind-config"
+          go install sigs.k8s.io/kind@v0.27.0
+          KIND="$(go env GOPATH)/bin/kind"
+          trap '"$KIND" delete cluster --name caspian-ci --kubeconfig "$KUBECONFIG"' EXIT
+          "$KIND" create cluster --name caspian-ci --kubeconfig "$KUBECONFIG" --wait 120s
+          kubectl --context kind-caspian-ci create namespace caspian-ci
+          kubectl --context kind-caspian-ci create namespace caspian-foreign
+          kubectl --context kind-caspian-ci label namespace caspian-ci pod-security.kubernetes.io/enforce=restricted
+          kubectl --context kind-caspian-ci -n caspian-ci create serviceaccount executor
+          kubectl --context kind-caspian-ci -n caspian-ci create role executor --verb=create,get,delete --resource=jobs.batch
+          kubectl --context kind-caspian-ci -n caspian-ci create rolebinding executor --role=executor --serviceaccount=caspian-ci:executor
+          docker pull busybox:1.37.0
+          export CASPIAN_CI_IMAGE="$(docker image inspect busybox:1.37.0 --format '{{index .RepoDigests 0}}')"
+          node backend/scripts/k8s-ci.cjs
       - name: Frontend dependency audit
         working-directory: frontend
         run: npm audit --audit-level=low --json

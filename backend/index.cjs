@@ -74,19 +74,7 @@ const { connectDatabase } = require("./config/database.cjs");
 // ---------------------------
 // 2️⃣ INITIALIZE KUBERNETES (SAFE MODE)
 // ---------------------------
-let k8sClient = null; // Kubernetes execution deferred until Phase 2 safety checks // returns null if kubeconfig missing
-let cleanupService = null;
-
-// Only create cleanup service if Kubernetes client works
-if (k8sClient) {
-  const createCleanupService = require("./services/k8s/cleanup.cjs");
-  cleanupService = createCleanupService({
-    k8sApi: k8sClient.k8sApi,
-  });
-  // Automatic cleanup disabled until ownership-scoped deletion is implemented.
-} else {
-  console.log("⚠ Kubernetes disabled — no kubeconfig found.");
-}
+const k8sClient = null; // Execution disabled pending separate release approval.
 
 // ---------------------------
 // 3️⃣ SCHEDULER SETUP
